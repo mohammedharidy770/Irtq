@@ -2277,7 +2277,16 @@ async function initHomePage() {
       </div>`;
 
     const threeMount = document.getElementById('home-three-mount');
-    threeCtrl = mountHomeThreeScene(threeMount, stats.standardFaces);
+    try {
+      threeCtrl = mountHomeThreeScene(threeMount, stats.standardFaces);
+    } catch (threeError) {
+      // A WebGL/3D failure must never prevent the rest of the dashboard from rendering.
+      console.error('Home Three.js scene failed:', threeError);
+      if (threeMount) {
+        threeMount.innerHTML = '<div class="empty-state" style="margin:24px;">تعذر تشغيل العرض ثلاثي الأبعاد على هذا الجهاز، لكن يمكنك استخدام بقية المقرأة بشكل طبيعي.</div>';
+      }
+      threeCtrl = null;
+    }
     if (threeCtrl) {
       heroEl.querySelectorAll('[data-three-preset]').forEach((btn) =>
         btn.addEventListener('click', () => {
