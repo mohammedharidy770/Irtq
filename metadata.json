@@ -1,0 +1,6 @@
+{
+  "name": "مقرأة ارتقِ",
+  "description": "تطبيق قرآني متكامل لحفظ وتلاوة وتسميع سورة البقرة والأذكار اليومية ومتابعة الإنجازات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

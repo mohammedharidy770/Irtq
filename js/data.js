@@ -1,0 +1,413 @@
+/**
+ * data.js — بيانات سورة البقرة والتفسير والأذكار والألقاب والشارات وجدول التسميع الرسمي
+ * مقرأة ارتقِ
+ */
+
+let quranCache = null;
+let tafsirCache = null;
+let adhkarCache = null;
+
+export const TASMEE3_TARGET = 33;
+
+// أيام التسميع الرسمية: السبت (6)، الاثنين (1)، الأربعاء (3)
+export const OFFICIAL_TASMEE3_DAYS = [
+  { dayIndex: 6, name: 'السبت', short: 'السبت' },
+  { dayIndex: 1, name: 'الاثنين', short: 'الاثنين' },
+  { dayIndex: 3, name: 'الأربعاء', short: 'الأربعاء' }
+];
+
+export const AUDIO_PROVIDERS = {
+  islamic_network: {
+    id: 'islamic_network',
+    name: 'شبكة القرآن الإسلامية — الحصري (128kbps)',
+    buildUrl: (ayah) =>
+      ayah.audio || `https://cdn.islamic.network/quran/audio/128/ar.husary/${ayah.globalNumber}.mp3`
+  },
+  everyayah: {
+    id: 'everyayah',
+    name: 'EveryAyah — الشيخ محمود خليل الحصري (128kbps)',
+    buildUrl: (ayah) =>
+      `https://everyayah.com/data/Husary_128kbps/002${String(ayah.number).padStart(3, '0')}.mp3`
+  },
+  custom: {
+    id: 'custom',
+    name: 'رابط مصدر صوتي مخصص',
+    buildUrl: (ayah, customBaseUrl) => {
+      const base = (customBaseUrl || '').trim().replace(/\/+$/, '');
+      if (!base) {
+        return ayah.audio || `https://cdn.islamic.network/quran/audio/128/ar.husary/${ayah.globalNumber}.mp3`;
+      }
+      return `${base}/002${String(ayah.number).padStart(3, '0')}.mp3`;
+    }
+  }
+};
+
+// ألقاب الارتقاء المرتبطة بعدد مرات التسميع للوجه الواحد
+export const TASMEE3_RANKS = [
+  { min: 100, title: 'القمة', description: 'بلوغ ١٠٠ تسميع فأكثر في الوجه الواحد' },
+  { min: 66, title: 'صاحب الهمة', description: 'مضاعفة الهدف الأساسي (٦٦ تسميعًا فأكثر)' },
+  { min: 50, title: 'المتميز', description: 'تجاوز ٥٠ تسميعًا بنسبة تتخطى ١٥٠٪' },
+  { min: 40, title: 'المتقن', description: 'إتمام ٤٠ تسميعًا فأكثر لترسيخ الحفظ' },
+  { min: 33, title: 'المثابر', description: 'إتمام الهدف الأساسي (٣٣ تسميعًا)' },
+  { min: 1, title: 'بداية الارتقاء', description: 'الشروع في تسميع الوجه وبناء الإتقان' },
+  { min: 0, title: 'بانتظار البداية', description: 'لم يبدأ التسميع لهذا الوجه بعد' }
+];
+
+// معاني مفردات مختارة وموثقة من غريب القرآن (مختصر التفسير / غريب القرآن)
+export const VERIFIED_VOCABULARY = {
+  1: [{ word: 'الٓمٓ', meaning: 'حروف مقطعة في أوائل بعض السور، فيها إشارة إلى إعجاز القرآن الكريم.' }],
+  2: [{ word: 'لَا رَيْبَ', meaning: 'لا شك فيه أنه منزل من عند الله تعالى.' }],
+  3: [{ word: 'بِالْغَيْبِ', meaning: 'كل ما غاب عن الحواس وأخبر الله به ورسوله كالآخرة والملائكة.' }],
+  5: [{ word: 'الْمُفْلِحُونَ', meaning: 'الفائزون بما طلبوا، الناجون مما رهبوا.' }],
+  7: [{ word: 'غِشَاوَةٌ', meaning: 'غطاء وستر يمنعهم من رؤية الحق والانتفاع به.' }],
+  10: [{ word: 'مَرَضٌ', meaning: 'شك ونفاق وفساد اعتقاد.' }],
+  16: [{ word: 'فَمَا رَبِحَت تِّجَارَتُهُمْ', meaning: 'لم يربحوا في استبدالهم الضلالة بالهدى، بل خسروا.' }],
+  19: [{ word: 'كَصَيِّبٍ', meaning: 'كمطر شديد نازل من السحاب.' }, { word: 'الصَّوَاعِقِ', meaning: 'أصوات الرعد القاصفة مع النار المحرقة.' }],
+  22: [{ word: 'فِرَاشًا', meaning: 'ممهدة للاستقرار والعيش عليها.' }, { word: 'أَندَادًا', meaning: 'أشباهًا ونظراء تُعبد من دون الله.' }],
+  26: [{ word: 'فَمَا فَوْقَهَا', meaning: 'أي ما هو أصغر منها أو أكبر في الدلالة على القدرة.' }],
+  30: [{ word: 'خَلِيفَةً', meaning: 'قومًا يخلف بعضهم بعضًا في عمارة الأرض.' }],
+  35: [{ word: 'رَغَدًا', meaning: 'أكلًا هنيئًا واسعًا ميسرًا.' }],
+  45: [{ word: 'الْخَاشِعِينَ', meaning: 'المتواضعين الخائفين من الله، الساكنة قلوبهم لطاعته.' }],
+  57: [{ word: 'الْمَنَّ وَالسَّلْوَىٰ', meaning: 'المن: شراب حلو كالعسل ينزل عليهم، والسلوى: طائر يشبه السمان.' }],
+  61: [{ word: 'فُومِهَا', meaning: 'قيل الحنطة (القمح) وقيل الثوم.' }],
+  83: [{ word: 'قُرْبَىٰ', meaning: 'ذوي القرابة والرحم.' }],
+  102: [{ word: 'مَا تَتْلُوا الشَّيَاطِينُ', meaning: 'ما كانت تفتريه وتقرؤه من السحر والشعوذة.' }],
+  106: [{ word: 'نَنسَخْ مِنْ آيَةٍ', meaning: 'نبدل حكم آية بآية أخرى أو نرفعها لحكمة يعلمها الله.' }],
+  112: [{ word: 'أَسْلَمَ وَجْهَهُ لِلَّهِ', meaning: 'أخلص عمله وعبادته وقصده لله وحده.' }],
+  124: [{ word: 'ابْتَلَىٰ', meaning: 'اختبر وامتحن بالتكاليف والأوامر.' }],
+  138: [{ word: 'صِبْغَةَ اللَّهِ', meaning: 'دين الله وفطرته التي فطر الناس عليها.' }],
+  143: [{ word: 'أُمَّةً وَسَطًا', meaning: 'أمة عدولًا خيارًا معتدلين بين الإفراط والتفريط.' }],
+  152: [{ word: 'فَاذْكُرُونِي أَذْكُرْكُمْ', meaning: 'اذكروني بالطاعة والثناء أذكركم بالثواب والمغفرة.' }],
+  155: [{ word: 'نَقْصٍ مِّنَ الْأَمْوَالِ', meaning: 'ابتلاء بقلتها أو ذهابها امتحانًا للصبر.' }],
+  177: [{ word: 'الْبِرَّ', meaning: 'اسم جامع لكل خصال الخير والطاعات.' }, { word: 'الْبَأْسَاءِ', meaning: 'شدة الفقر وضيق العيش.' }],
+  183: [{ word: 'كُتِبَ عَلَيْكُمُ الصِّيَامُ', meaning: 'فُرض عليكم الصيام كما فُرض على الأمم السابقة.' }],
+  185: [{ word: 'الْفُرْقَانِ', meaning: 'الفارق بين الحق والباطل.' }],
+  197: [{ word: 'لَا رَفَثَ وَلَا فُسُوقَ', meaning: 'الرفث: الجماع ومقدماته والكلام الفاحش، والفسوق: المعاصي.' }],
+  255: [{ word: 'الْقَيُّومُ', meaning: 'القائم بنفسه الغني عن خلقه، القائم بتدبير شؤونهم.' }, { word: 'سِنَةٌ', meaning: 'نعاس وخفة نوم.' }, { word: 'لَا يَئُودُهُ', meaning: 'لا يثقله ولا يشق عليه.' }],
+  256: [{ word: 'لَا إِكْرَاهَ فِي الدِّينِ', meaning: 'لا يُكره أحد على الدخول في الإسلام لوضوح دلائله.' }, { word: 'الْعُرْوَةِ الْوُثْقَىٰ', meaning: 'الإيمان المتين والعهد المحكم الذي لا ينقطع.' }],
+  261: [{ word: 'سَنَابِلَ', meaning: 'جمع سنبلة؛ مثل لتضاعف أجر النفقة في سبيل الله.' }],
+  282: [{ word: 'بِدَيْنٍ إِلَىٰ أَجَلٍ مُّسَمًّى', meaning: 'بمعاملة مؤجلة إلى وقت محدد معروف.' }],
+  286: [{ word: 'وُسْعَهَا', meaning: 'طاقتها وقدرتها.' }, { word: 'إِصْرًا', meaning: 'عهدًا ثقيلًا وتكليفًا شاقًا.' }]
+};
+
+// متشابهات سورة البقرة الموثقة (بنص الرسم العثماني الصحيح)
+export const BAQARAH_MUTASHABIHAT = [
+  {
+    id: 'mut-5',
+    ayahNumbers: [5],
+    title: 'أُولَٰئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ',
+    firstRef: 'البقرة: ٥',
+    firstText: 'أُو۟لَٰٓئِكَ عَلَىٰ هُدًۭى مِّن رَّبِّهِمْ ۖ وَأُو۟لَٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ',
+    secondRef: 'لقمان: ٥',
+    secondText: 'أُو۟لَٰٓئِكَ عَلَىٰ هُدًۭى مِّن رَّبِّهِمْ ۖ وَأُو۟لَٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ',
+    difference: 'تطابق تام في النص القرآني بين فاتحة البقرة وفاتحة لقمان، ويفرّق بينهما بما قبلهما في السياق.'
+  },
+  {
+    id: 'mut-35',
+    ayahNumbers: [35],
+    title: 'سكنى آدم عليه السلام الجنة',
+    firstRef: 'البقرة: ٣٥',
+    firstText: 'وَقُلْنَا يَٰٓـَٔادَمُ ٱسْكُنْ أَنتَ وَزَوْجُكَ ٱلْجَنَّةَ وَكُلَا مِنْهَا رَغَدًا حَيْثُ شِئْتُمَا وَلَا تَقْرَبَا هَٰذِهِ ٱلشَّجَرَةَ فَتَكُونَا مِنَ ٱلظَّٰلِمِينَ',
+    secondRef: 'الأعراف: ١٩',
+    secondText: 'وَيَٰٓـَٔادَمُ ٱسْكُنْ أَنتَ وَزَوْجُكَ ٱلْجَنَّةَ فَكُلَا مِنْ حَيْثُ شِئْتُمَا وَلَا تَقْرَبَا هَٰذِهِ ٱلشَّجَرَةَ فَتَكُونَا مِنَ ٱلظَّٰلِمِينَ',
+    difference: 'في البقرة: «وَقُلْنَا» و«وَكُلَا مِنْهَا رَغَدًا»، وفي الأعراف: «وَيَٰٓـَٔادَمُ» و«فَكُلَا مِنْ» بدون «منها رغدًا».'
+  },
+  {
+    id: 'mut-47-122',
+    ayahNumbers: [47, 122],
+    title: 'يَا بَنِي إِسْرَائِيلَ اذْكُرُوا نِعْمَتِيَ',
+    firstRef: 'البقرة: ٤٧ (الوجه ٦)',
+    firstText: 'يَٰبَنِىٓ إِسْرَٰٓءِيلَ ٱذْكُرُوا۟ نِعْمَتِىَ ٱلَّتِىٓ أَنْعَمْتُ عَلَيْكُمْ وَأَنِّى فَضَّلْتُكُمْ عَلَى ٱلْعَٰلَمِينَ',
+    secondRef: 'البقرة: ١٢٢ (الوجه ١٨)',
+    secondText: 'يَٰبَنِىٓ إِسْرَٰٓءِيلَ ٱذْكُرُوا۟ نِعْمَتِىَ ٱلَّتِىٓ أَنْعَمْتُ عَلَيْكُمْ وَأَنِّى فَضَّلْتُكُمْ عَلَى ٱلْعَٰلَمِينَ',
+    difference: 'تكررت الآية بلفظها في افتتاح النداء الأول (٤٧) والنداء الثالث (١٢٢) لبني إسرائيل، والاختلاف يظهر في الآية التي تليها مباشرة (٤٨ و١٢٣).'
+  },
+  {
+    id: 'mut-48-123',
+    ayahNumbers: [48, 123],
+    title: 'وَاتَّقُوا يَوْمًا لَّا تَجْزِي نَفْسٌ عَن نَّفْسٍ شَيْئًا',
+    firstRef: 'البقرة: ٤٨ (الوجه ٦)',
+    firstText: 'وَٱتَّقُوا۟ يَوْمًۭا لَّا تَجْزِى نَفْسٌ عَن نَّفْسٍۢ شَيْـًۭٔا وَلَا يُقْبَلُ مِنْهَا شَفَٰعَةٌۭ وَلَا يُؤْخَذُ مِنْهَا عَدْلٌۭ وَلَا هُمْ يُنصَرُونَ',
+    secondRef: 'البقرة: ١٢٣ (الوجه ١٨)',
+    secondText: 'وَٱتَّقُوا۟ يَوْمًۭا لَّا تَجْزِى نَفْسٌ عَن نَّفْسٍۢ شَيْـًۭٔا وَلَا يُقْبَلُ مِنْهَا عَدْلٌۭ وَلَا تَنفَعُهَا شَفَٰعَةٌۭ وَلَا هُمْ يُنصَرُونَ',
+    difference: 'في الآية ٤٨: «وَلَا يُقْبَلُ مِنْهَا شَفَٰعَةٌۭ وَلَا يُؤْخَذُ مِنْهَا عَدْلٌۭ». وفي الآية ١٢٣: قُدّم العدل على الشفاعة «وَلَا يُقْبَلُ مِنْهَا عَدْلٌۭ وَلَا تَنفَعُهَا شَفَٰعَةٌۭ».'
+  },
+  {
+    id: 'mut-58',
+    ayahNumbers: [58],
+    title: 'دخول القرية وقول حطة',
+    firstRef: 'البقرة: ٥٨',
+    firstText: 'وَإِذْ قُلْنَا ٱدْخُلُوا۟ هَٰذِهِ ٱلْقَرْيَةَ فَكُلُوا۟ مِنْهَا حَيْثُ شِئْتُمْ رَغَدًۭا وَٱدْخُلُوا۟ ٱلْبَابَ سُجَّدًۭا وَقُولُوا۟ حِطَّةٌۭ نَّغْفِرْ لَكُمْ خَطَٰيَٰكُمْ ۚ وَسَنَزِيدُ ٱلْمُحْسِنِينَ',
+    secondRef: 'الأعراف: ١٦١',
+    secondText: 'وَإِذْ قِيلَ لَهُمُ ٱسْكُنُوا۟ هَٰذِهِ ٱلْقَرْيَةَ وَكُلُوا۟ مِنْهَا حَيْثُ شِئْتُمْ وَقُولُوا۟ حِطَّةٌۭ وَٱدْخُلُوا۟ ٱلْبَابَ سُجَّدًۭا نَّغْفِرْ لَكُمْ خَطِيٓـَٰٔتِكُمْ ۚ سَنَزِيدُ ٱلْمُحْسِنِينَ',
+    difference: 'في البقرة: «قُلْنَا ٱدْخُلُوا۟»، «فَكُلُوا۟»، «رَغَدًۭا»، وقُدّم دخول الباب على قول حطة، و«خَطَٰيَٰكُمْ ۚ وَسَنَزِيدُ». وفي الأعراف: «قِيلَ لَهُمُ ٱسْكُنُوا۟»، «وَكُلُوا۟»، بدون «رغدًا»، وقُدّم قول حطة، و«خَطِيٓـَٰٔتِكُمْ ۚ سَنَزِيدُ».'
+  },
+  {
+    id: 'mut-60',
+    ayahNumbers: [60],
+    title: 'استسقاء موسى عليه السلام لقومه',
+    firstRef: 'البقرة: ٦٠',
+    firstText: '۞ وَإِذِ ٱسْتَسْقَىٰ مُوسَىٰ لِقَوْمِهِۦ فَقُلْنَا ٱضْرِب بِّعَصَاكَ ٱلْحَجَرَ ۖ فَٱنفَجَرَتْ مِنْهُ ٱثْنَتَا عَشْرَةَ عَيْنًۭا',
+    secondRef: 'الأعراف: ١٦٠',
+    secondText: 'وَأَوْحَيْنَآ إِلَىٰ مُوسَىٰٓ إِذِ ٱسْتَسْقَىٰهُ قَوْمُهُۥٓ أَنِ ٱضْرِب بِّعَصَاكَ ٱلْحَجَرَ ۖ فَٱنۢبَجَسَتْ مِنْهُ ٱثْنَتَا عَشْرَةَ عَيْنًۭا',
+    difference: 'في البقرة: «وَإِذِ ٱسْتَسْقَىٰ مُوسَىٰ لِقَوْمِهِۦ فَقُلْنَا... فَٱنفَجَرَتْ»، وفي الأعراف: «إِذِ ٱسْتَسْقَىٰهُ قَوْمُهُۥٓ أَنِ ٱضْرِب... فَٱنۢبَجَسَتْ».'
+  },
+  {
+    id: 'mut-126',
+    ayahNumbers: [126],
+    title: 'دعاء إبراهيم عليه السلام للبلد الحرام',
+    firstRef: 'البقرة: ١٢٦',
+    firstText: 'وَإِذْ قَالَ إِبْرَٰهِۦمُ رَبِّ ٱجْعَلْ هَٰذَا بَلَدًا ءَامِنًۭا وَٱرْزُقْ أَهْلَهُۥ مِنَ ٱلثَّمَرَٰتِ مَنْ ءَامَنَ مِنْهُم بِٱللَّهِ وَٱلْيَوْمِ ٱلْءَاخِرِ',
+    secondRef: 'إبراهيم: ٣٥',
+    secondText: 'وَإِذْ قَالَ إِبْرَٰهِيمُ رَبِّ ٱجْعَلْ هَٰذَا ٱلْبَلَدَ ءَامِنًۭا وَٱجْنُبْنِى وَبَنِىَّ أَن نَّعْبُدَ ٱلْأَصْنَامَ',
+    difference: 'في البقرة: «بَلَدًا ءَامِنًۭا» منكرًا (لأنه كان قبل البناء والاستقرار). وفي سورة إبراهيم: «ٱلْبَلَدَ ءَامِنًۭا» معرفًا بالألف واللام.'
+  },
+  {
+    id: 'mut-134-141',
+    ayahNumbers: [134, 141],
+    title: 'تِلْكَ أُمَّةٌ قَدْ خَلَتْ',
+    firstRef: 'البقرة: ١٣٤ (الوجه ١٩)',
+    firstText: 'تِلْكَ أُمَّةٌۭ قَدْ خَلَتْ ۖ لَهَا مَا كَسَبَتْ وَلَكُم مَّا كَسَبْتُمْ ۖ وَلَا تُسْـَٔلُونَ عَمَّا كَانُوا۟ يَعْمَلُونَ',
+    secondRef: 'البقرة: ١٤١ (الوجه ٢٠)',
+    secondText: 'تِلْكَ أُمَّةٌۭ قَدْ خَلَتْ ۖ لَهَا مَا كَسَبَتْ وَلَكُم مَّا كَسَبْتُمْ ۖ وَلَا تُسْـَٔلُونَ عَمَّا كَانُوا۟ يَعْمَلُونَ',
+    difference: 'آيتان متطابقتان تمامًا في ختام الحديث عن إبراهيم وبنيه (١٣٤) وعن الأنبياء والأسباط (١٤١)، وينتقل بعد ١٤١ مباشرة إلى ربع «سَيَقُولُ ٱلسُّفَهَآءُ».'
+  },
+  {
+    id: 'mut-136',
+    ayahNumbers: [136],
+    title: 'الإيمان بما أُنزل إلينا وما أُنزل إلى الأنبياء',
+    firstRef: 'البقرة: ١٣٦',
+    firstText: 'قُولُوٓا۟ ءَامَنَّا بِٱللَّهِ وَمَآ أُنزِلَ إِلَيْنَا وَمَآ أُنزِلَ إِلَىٰٓ إِبْرَٰهِۦمَ... وَمَآ أُوتِىَ مُوسَىٰ وَعِيسَىٰ وَمَآ أُوتِىَ ٱلنَّبِيُّونَ مِن رَّبِّهِمْ',
+    secondRef: 'آل عمران: ٨٤',
+    secondText: 'قُلْ ءَامَنَّا بِٱللَّهِ وَمَآ أُنزِلَ عَلَيْنَا وَمَآ أُنزِلَ عَلَىٰٓ إِبْرَٰهِيمَ... وَمَآ أُوتِىَ مُوسَىٰ وَعِيسَىٰ وَٱلنَّبِيُّونَ مِن رَّبِّهِمْ',
+    difference: 'في البقرة: «قُولُوٓا۟» مع «إِلَيْنَا / إِلَىٰٓ» وتكرار «وَمَآ أُوتِىَ» قبل «ٱلنَّبِيُّونَ». وفي آل عمران: «قُلْ» مع «عَلَيْنَا / عَلَىٰٓ» وحذف «وما أوتي» الثانية.'
+  },
+  {
+    id: 'mut-173',
+    ayahNumbers: [173],
+    title: 'إِنَّمَا حَرَّمَ عَلَيْكُمُ الْمَيْتَةَ وَالدَّمَ',
+    firstRef: 'البقرة: ١٧٣',
+    firstText: 'إِنَّمَا حَرَّمَ عَلَيْكُمُ ٱلْمَيْتَةَ وَٱلدَّمَ وَلَحْمَ ٱلْخِنزِيرِ وَمَآ أُهِلَّ بِهِۦ لِغَيْرِ ٱللَّهِ ۖ فَمَنِ ٱضْطُرَّ غَيْرَ بَاغٍۢ وَلَا عَادٍۢ فَلَآ إِثْمَ عَلَيْهِ ۚ إِنَّ ٱللَّهَ غَفُورٌۭ رَّحِيمٌ',
+    secondRef: 'النحل: ١١٥',
+    secondText: 'إِنَّمَا حَرَّمَ عَلَيْكُمُ ٱلْمَيْتَةَ وَٱلدَّمَ وَلَحْمَ ٱلْخِنزِيرِ وَمَآ أُهِلَّ لِغَيْرِ ٱللَّهِ بِهِۦ ۖ فَمَنِ ٱضْطُرَّ غَيْرَ بَاغٍۢ وَلَا عَادٍۢ فَإِنَّ ٱللَّهَ غَفُورٌۭ رَّحِيمٌۭ',
+    difference: 'في البقرة: «وَمَآ أُهِلَّ بِهِۦ لِغَيْرِ ٱللَّهِ» مع زيادة «فَلَآ إِثْمَ عَلَيْهِ ۚ إِنَّ ٱللَّهَ...». وفي النحل: «وَمَآ أُهِلَّ لِغَيْرِ ٱللَّهِ بِهِۦ» ثم «فَإِنَّ ٱللَّهَ غَفُورٌۭ رَّحِيمٌۭ» مباشرة.'
+  },
+  {
+    id: 'mut-193',
+    ayahNumbers: [193],
+    title: 'وَقَاتِلُوهُمْ حَتَّىٰ لَا تَكُونَ فِتْنَةٌ',
+    firstRef: 'البقرة: ١٩٣',
+    firstText: 'وَقَٰتِلُوهُمْ حَتَّىٰ لَا تَكُونَ فِتْنَةٌۭ وَيَكُونَ ٱلدِّينُ لِلَّهِ ۖ فَإِنِ ٱنتَهَوْا۟ فَلَا عُدْوَٰنَ إِلَّا عَلَى ٱلظَّٰلِمِينَ',
+    secondRef: 'الأنفال: ٣٩',
+    secondText: 'وَقَٰتِلُوهُمْ حَتَّىٰ لَا تَكُونَ فِتْنَةٌۭ وَيَكُونَ ٱلدِّينُ كُلُّهُۥ لِلَّهِ ۚ فَإِنِ ٱنتَهَوْا۟ فَإِنَّ ٱللَّهَ بِمَا يَعْمَلُونَ بَصِيرٌۭ',
+    difference: 'في البقرة: «وَيَكُونَ ٱلدِّينُ لِلَّهِ ۖ فَإِنِ ٱنتَهَوْا۟ فَلَا عُدْوَٰنَ إِلَّا عَلَى ٱلظَّٰلِمِينَ». وفي الأنفال: زيادة «كُلُّهُۥ» والخاتمة «فَإِنَّ ٱللَّهَ بِمَا يَعْمَلُونَ بَصِيرٌۭ».'
+  }
+];
+
+export async function loadQuranData() {
+  if (quranCache) return quranCache;
+  const response = await fetch('/data/quran.json');
+  if (!response.ok) {
+    throw new Error('تعذر تحميل بيانات سورة البقرة');
+  }
+  quranCache = await response.json();
+  return quranCache;
+}
+
+export async function loadTafsirData() {
+  if (tafsirCache) return tafsirCache;
+  const response = await fetch('/data/tafsir.json');
+  if (!response.ok) {
+    throw new Error('تعذر تحميل بيانات التفسير');
+  }
+  tafsirCache = await response.json();
+  return tafsirCache;
+}
+
+export async function loadAdhkarData() {
+  if (adhkarCache) return adhkarCache;
+  const response = await fetch('/data/adhkar.json');
+  if (!response.ok) {
+    throw new Error('تعذر تحميل بيانات الأذكار');
+  }
+  adhkarCache = await response.json();
+  return adhkarCache;
+}
+
+export function getTasmee3Rank(count) {
+  const num = Number(count) || 0;
+  return TASMEE3_RANKS.find((r) => num >= r.min) || TASMEE3_RANKS[TASMEE3_RANKS.length - 1];
+}
+
+export function getAyahAudioUrl(ayah, providerId = 'islamic_network', customBaseUrl = '') {
+  const provider = AUDIO_PROVIDERS[providerId] || AUDIO_PROVIDERS.islamic_network;
+  return provider.buildUrl(ayah, customBaseUrl);
+}
+
+/**
+ * يحسب موعد التسميع الرسمي القادم بناءً على أيام المجموعة الرسمية فقط:
+ * السبت (6)، الاثنين (1)، الأربعاء (3)
+ */
+export function getNextOfficialTasmee3Session(referenceDate = new Date()) {
+  const officialIndexes = [6, 1, 3];
+  const arabicDays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const todayIdx = today.getDay();
+  const isOfficialToday = officialIndexes.includes(todayIdx);
+
+  let daysUntilNext = 0;
+  if (!isOfficialToday) {
+    for (let offset = 1; offset <= 7; offset++) {
+      const candidate = (todayIdx + offset) % 7;
+      if (officialIndexes.includes(candidate)) {
+        daysUntilNext = offset;
+        break;
+      }
+    }
+  }
+
+  const nextDate = new Date(today);
+  nextDate.setDate(today.getDate() + daysUntilNext);
+  const nextDayName = arabicDays[nextDate.getDay()];
+
+  let relativeLabel = '';
+  if (daysUntilNext === 0) {
+    relativeLabel = 'اليوم (يوم تسميع رسمي)';
+  } else if (daysUntilNext === 1) {
+    relativeLabel = 'غدًا';
+  } else {
+    relativeLabel = `بعد ${toArabicDigits(daysUntilNext)} أيام`;
+  }
+
+  let formattedGregorian = '';
+  let formattedHijri = '';
+  try {
+    formattedGregorian = new Intl.DateTimeFormat('ar-SA', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(nextDate);
+
+    formattedHijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(nextDate);
+  } catch {
+    formattedGregorian = nextDate.toLocaleDateString('ar');
+  }
+
+  return {
+    isOfficialToday,
+    todayDayIndex: todayIdx,
+    todayDayName: arabicDays[todayIdx],
+    nextDayIndex: nextDate.getDay(),
+    nextDayName,
+    daysUntilNext,
+    relativeLabel,
+    formattedGregorian,
+    formattedHijri
+  };
+}
+
+/**
+ * تقييم الشارات الحقيقية بناءً على إحصائيات المستخدم الفعلية
+ */
+export function evaluateBadges(stats) {
+  const definitions = [
+    {
+      id: 'first_tasmee3',
+      title: 'أول تسميع',
+      description: 'تسجيل أول تسميع لوجه من سورة البقرة',
+      target: 1,
+      current: stats.totalTasmee3,
+      unlocked: stats.totalTasmee3 >= 1,
+      icon: 'sparkles'
+    },
+    {
+      id: 'ten_tasmee3',
+      title: '١٠ تسميعات',
+      description: 'إتمام ١٠ مرات تسميع في رحلة الثبات',
+      target: 10,
+      current: stats.totalTasmee3,
+      unlocked: stats.totalTasmee3 >= 10,
+      icon: 'flame'
+    },
+    {
+      id: 'face_33',
+      title: '٣٣ تسميعًا',
+      description: 'إتمام هدف ٣٣ مرة لوجه كامل من سورة البقرة',
+      target: 1,
+      current: stats.facesCompleted,
+      unlocked: stats.facesCompleted >= 1,
+      icon: 'award'
+    },
+    {
+      id: 'beyond_100',
+      title: 'تجاوز الهدف',
+      description: 'مواصلة التسميع بعد ٣٣ مرة وتجاوز نسبة ١٠٠٪',
+      target: 34,
+      current: stats.maxFaceCount,
+      unlocked: stats.maxFaceCount > 33,
+      icon: 'trending'
+    },
+    {
+      id: 'hundred_tasmee3',
+      title: '١٠٠ تسميع',
+      description: 'بلوغ ١٠٠ تسميع إجمالي في جميع الأوجه',
+      target: 100,
+      current: stats.totalTasmee3,
+      unlocked: stats.totalTasmee3 >= 100,
+      icon: 'crown'
+    },
+    {
+      id: 'adhkar_sabah',
+      title: 'إتمام أذكار الصباح',
+      description: 'إكمال جميع أذكار الصباح بنسبة ١٠٠٪',
+      target: 1,
+      current: stats.completedAdhkarCategories.includes('sabah') ? 1 : 0,
+      unlocked: stats.completedAdhkarCategories.includes('sabah'),
+      icon: 'sunrise'
+    },
+    {
+      id: 'adhkar_masaa',
+      title: 'إتمام أذكار المساء',
+      description: 'إكمال جميع أذكار المساء بنسبة ١٠٠٪',
+      target: 1,
+      current: stats.completedAdhkarCategories.includes('masaa') ? 1 : 0,
+      unlocked: stats.completedAdhkarCategories.includes('masaa'),
+      icon: 'sunset'
+    },
+    {
+      id: 'streak_days',
+      title: 'الاستمرار في المداومة',
+      description: 'تسجيل نشاط قرآني أو ذكري في ٣ أيام مختلفة',
+      target: 3,
+      current: stats.activeDaysCount,
+      unlocked: stats.activeDaysCount >= 3,
+      icon: 'calendar'
+    }
+  ];
+
+  return definitions.map((b) => ({
+    ...b,
+    progressPercent: Math.min(100, Math.round((Math.min(b.current, b.target) / b.target) * 100))
+  }));
+}
+
+export function toArabicDigits(value) {
+  const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(value).replace(/\d/g, (d) => digits[Number(d)]);
+}
+
+export function normalizeArabic(text) {
+  if (!text) return '';
+  return text
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .trim();
+}

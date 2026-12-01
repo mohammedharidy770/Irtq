@@ -1,0 +1,270 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'currentFaceId',
+          'onboardingDone', 'settings', 'lastRead', 'lastAudio',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && (!('currentFaceId' in data) || (isValidId(data.currentFaceId) && data.currentFaceId.size() <= 64))
+        && (!('onboardingDone' in data) || data.onboardingDone is bool)
+        && (!('settings' in data) || data.settings is map)
+        && (!('lastRead' in data) || data.lastRead is map)
+        && (!('lastAudio' in data) || data.lastAudio is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaceProgress(data, userId, faceId) {
+      return data.keys().hasAll(['userId', 'id', 'title', 'count', 'target', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'id', 'faceNumber', 'title', 'mushafPage',
+          'startAyah', 'endAyah', 'ayahCount', 'target', 'count',
+          'isCustom', 'history', 'logs', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.id is string && data.id == faceId && data.id.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.count is number && data.count >= 0 && data.count <= 100000
+        && data.target is number && data.target >= 1 && data.target <= 500
+        && (!('faceNumber' in data) || (data.faceNumber is number && data.faceNumber >= 0 && data.faceNumber <= 48))
+        && (!('mushafPage' in data) || (data.mushafPage is number && data.mushafPage >= 1 && data.mushafPage <= 604))
+        && (!('startAyah' in data) || (data.startAyah is number && data.startAyah >= 1 && data.startAyah <= 286))
+        && (!('endAyah' in data) || (data.endAyah is number && data.endAyah >= 1 && data.endAyah <= 286))
+        && (!('ayahCount' in data) || (data.ayahCount is number && data.ayahCount >= 1 && data.ayahCount <= 286))
+        && (!('isCustom' in data) || data.isCustom is bool)
+        && (!('history' in data) || (data.history is list && data.history.size() <= 500))
+        && (!('logs' in data) || (data.logs is list && data.logs.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdhkarProgress(data, userId, categoryId) {
+      return data.keys().hasAll(['userId', 'categoryId', 'counts', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'categoryId', 'counts', 'history', 'completedAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId
+        && data.categoryId is string && data.categoryId == categoryId && data.categoryId.size() <= 64
+        && data.counts is map
+        && (!('history' in data) || (data.history is list && data.history.size() <= 300))
+        && (!('completedAt' in data) || data.completedAt == null || (data.completedAt is string && data.completedAt.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavoriteItem(data, userId, favId) {
+      return data.keys().hasAll(['userId', 'id', 'type', 'title', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'id', 'type', 'refId', 'title', 'subtitle', 'extra', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId
+        && data.id is string && data.id == favId && data.id.size() <= 64
+        && data.type is string && data.type in ['ayah', 'face', 'dhikr']
+        && (!('refId' in data) || (data.refId is string && data.refId.size() <= 64))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 300))
+        && (!('extra' in data) || data.extra is map)
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmarkItem(data, userId, bookmarkId) {
+      return data.keys().hasAll(['userId', 'id', 'ayah', 'face', 'page', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'id', 'ayah', 'face', 'page', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId
+        && data.id is string && data.id == bookmarkId && data.id.size() <= 64
+        && data.ayah is number && data.ayah >= 1 && data.ayah <= 286
+        && data.face is number && data.face >= 1 && data.face <= 48
+        && data.page is number && data.page >= 1 && data.page <= 604
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserNote(data, userId, noteId) {
+      return data.keys().hasAll(['userId', 'id', 'title', 'content', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'id', 'title', 'content', 'ayahNumber', 'faceNumber', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId
+        && data.id is string && data.id == noteId && data.id.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && (!('ayahNumber' in data) || data.ayahNumber == null || (data.ayahNumber is number && data.ayahNumber >= 1 && data.ayahNumber <= 286))
+        && (!('faceNumber' in data) || data.faceNumber == null || (data.faceNumber is number && data.faceNumber >= 0 && data.faceNumber <= 48))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyRoutine(data, userId, dateKey) {
+      return data.keys().hasAll(['userId', 'date', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'date', 'fajrPrayer', 'tilawahDone', 'tasmee3Done',
+          'morningAdhkar', 'eveningAdhkar', 'tadabburDone',
+          'tasmee3Count', 'adhkarTaps', 'quranActions', 'lastActionLabel', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.date is string && data.date == dateKey && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('fajrPrayer' in data) || data.fajrPrayer is bool)
+        && (!('tilawahDone' in data) || data.tilawahDone is bool)
+        && (!('tasmee3Done' in data) || data.tasmee3Done is bool)
+        && (!('morningAdhkar' in data) || data.morningAdhkar is bool)
+        && (!('eveningAdhkar' in data) || data.eveningAdhkar is bool)
+        && (!('tadabburDone' in data) || data.tadabburDone is bool)
+        && (!('tasmee3Count' in data) || (data.tasmee3Count is number && data.tasmee3Count >= 0))
+        && (!('adhkarTaps' in data) || (data.adhkarTaps is number && data.adhkarTaps >= 0))
+        && (!('quranActions' in data) || (data.quranActions is number && data.quranActions >= 0))
+        && (!('lastActionLabel' in data) || (data.lastActionLabel is string && data.lastActionLabel.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-isolated user document (no list allowed to prevent enumeration)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoUrl', 'currentFaceId',
+          'onboardingDone', 'settings', 'lastRead', 'lastAudio', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /faces/{faceId} {
+        allow get: if isValidId(userId) && isValidId(faceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(faceId) && isVerifiedOwner(userId)
+          && isValidFaceProgress(incoming(), userId, faceId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(faceId) && isVerifiedOwner(userId)
+          && isValidFaceProgress(incoming(), userId, faceId)
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'faceNumber', 'title', 'mushafPage', 'startAyah', 'endAyah',
+            'ayahCount', 'target', 'count', 'isCustom', 'history', 'logs', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(faceId) && isVerifiedOwner(userId);
+      }
+
+      match /adhkar/{categoryId} {
+        allow get: if isValidId(userId) && isValidId(categoryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(categoryId) && isVerifiedOwner(userId)
+          && isValidAdhkarProgress(incoming(), userId, categoryId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(categoryId) && isVerifiedOwner(userId)
+          && isValidAdhkarProgress(incoming(), userId, categoryId)
+          && incoming().userId == existing().userId
+          && incoming().categoryId == existing().categoryId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['counts', 'history', 'completedAt', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(categoryId) && isVerifiedOwner(userId);
+      }
+
+      match /favorites/{favId} {
+        allow get: if isValidId(userId) && isValidId(favId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(favId) && isVerifiedOwner(userId)
+          && isValidFavoriteItem(incoming(), userId, favId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(favId) && isVerifiedOwner(userId)
+          && isValidFavoriteItem(incoming(), userId, favId)
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'refId', 'title', 'subtitle', 'extra', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(favId) && isVerifiedOwner(userId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(bookmarkId) && isVerifiedOwner(userId)
+          && isValidBookmarkItem(incoming(), userId, bookmarkId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(bookmarkId) && isVerifiedOwner(userId)
+          && isValidBookmarkItem(incoming(), userId, bookmarkId)
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['ayah', 'face', 'page', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isVerifiedOwner(userId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId)
+          && isValidUserNote(incoming(), userId, noteId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId)
+          && isValidUserNote(incoming(), userId, noteId)
+          && incoming().userId == existing().userId
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'ayahNumber', 'faceNumber', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId);
+      }
+
+      match /routine/{dateKey} {
+        allow get: if isValidId(userId) && isValidId(dateKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(dateKey) && isVerifiedOwner(userId)
+          && isValidDailyRoutine(incoming(), userId, dateKey)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(dateKey) && isVerifiedOwner(userId)
+          && isValidDailyRoutine(incoming(), userId, dateKey)
+          && incoming().userId == existing().userId
+          && incoming().date == existing().date
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fajrPrayer', 'tilawahDone', 'tasmee3Done', 'morningAdhkar',
+            'eveningAdhkar', 'tadabburDone', 'tasmee3Count', 'adhkarTaps',
+            'quranActions', 'lastActionLabel', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(dateKey) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

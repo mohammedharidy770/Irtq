@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D2118"/>
+      <stop offset="100%" stop-color="#071510"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8CD8A"/>
+      <stop offset="50%" stop-color="#D6B56D"/>
+      <stop offset="100%" stop-color="#B89550"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgGrad)"/>
+  <g transform="translate(256, 256) scale(0.76)">
+    <rect x="-126" y="-126" width="252" height="252" rx="18" fill="none" stroke="url(#goldGrad)" stroke-width="11"/>
+    <rect x="-126" y="-126" width="252" height="252" rx="18" fill="none" stroke="url(#goldGrad)" stroke-width="11" transform="rotate(45)"/>
+    <circle cx="0" cy="0" r="92" fill="#122A20" stroke="#49A77B" stroke-width="7"/>
+    <path d="M-46 28 C-26 18, -10 18, 0 28 C10 18, 26 18, 46 28 L46 -26 C26 -36, 10 -36, 0 -24 C-10 -36, -26 -36, -46 -26 Z" fill="none" stroke="url(#goldGrad)" stroke-width="8" stroke-linejoin="round"/>
+    <line x1="0" y1="-24" x2="0" y2="28" stroke="url(#goldGrad)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M0 -64 L10 -44 L0 -48 L-10 -44 Z" fill="url(#goldGrad)"/>
+  </g>
+</svg>

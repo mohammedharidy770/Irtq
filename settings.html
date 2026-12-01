@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>الإعدادات — مَقْرَأَةُ ارْتَقِ</title>
+  <meta name="description" content="إعدادات المظهر والخط والتلاوة الصوتية والتنبيهات والنسخ الاحتياطي." />
+  <meta name="theme-color" content="#061A12" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body data-page="settings">
+  <div class="app-shell">
+    <header class="top-header">
+      <a href="/index.html" class="brand-link">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none"><rect x="14" y="14" width="36" height="36" rx="4" stroke="#D49E32" stroke-width="2.5"/><rect x="14" y="14" width="36" height="36" rx="4" stroke="#D49E32" stroke-width="2.5" transform="rotate(45 32 32)"/><circle cx="32" cy="32" r="10" fill="#147E54" stroke="#D49E32" stroke-width="2"/></svg>
+        </span>
+        <span class="brand-title">مَقْرَأَةُ ارْتَقِ</span>
+      </a>
+      <div class="header-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="pwa-install-btn">تثبيت التطبيق</button>
+        <button type="button" class="icon-btn" id="header-search-btn" aria-label="البحث"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+        <button type="button" class="icon-btn" id="header-notifications-btn" aria-label="الإشعارات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="notification-count-badge" id="header-notif-badge" data-count="0"></span></button>
+        <a href="/settings.html" class="icon-btn" aria-label="الإعدادات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+        <button type="button" class="icon-btn" id="header-theme-btn" aria-label="تبديل المظهر"><svg id="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"></svg></button>
+      </div>
+    </header>
+
+    <div class="app-body-layout">
+      <aside class="desktop-sidebar" aria-label="القائمة الجانبية">
+        <nav class="sidebar-nav-list">
+          <a href="/index.html" class="sidebar-nav-item">الرئيسية</a>
+          <a href="/surah.html" class="sidebar-nav-item">المصحف — سورة البقرة</a>
+          <a href="/tasmee3.html" class="sidebar-nav-item">التسميع (٣٣ مرة)</a>
+          <a href="/adhkar.html" class="sidebar-nav-item">الأذكار اليومية</a>
+          <a href="/achievements.html" class="sidebar-nav-item">الإنجازات والشارات</a>
+        </nav>
+        <div class="sidebar-secondary-links">
+          <a href="/favorites.html" class="sidebar-nav-item">المفضلة</a>
+          <a href="/notes.html" class="sidebar-nav-item">الملاحظات والتدبر</a>
+          <a href="/settings.html" class="sidebar-nav-item active">الإعدادات والنسخ</a>
+        </div>
+      </aside>
+
+      <main class="main-container animate-fade-up">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">الإعدادات وإدارة البيانات</h1>
+            <p class="page-subtitle">تحكم كامل في المظهر والخط والصوت والتنبيهات والنسخ الاحتياطي</p>
+          </div>
+        </div>
+
+        <section class="card" id="settings-cloud-account-card" style="margin-bottom:22px;" aria-label="الحساب والمزامنة السحابية">
+          <div class="skeleton" style="height:110px;"></div>
+        </section>
+
+        <section class="two-col-grid">
+          <!-- Appearance -->
+          <div class="card">
+            <h2 style="font-family:var(--font-quran);font-size:1.35rem;margin-bottom:8px;">المظهر والخط</h2>
+            <div class="setting-row">
+              <span>نمط الألوان</span>
+              <select id="set-theme-select" class="select-control">
+                <option value="dark">الوضع الليلي</option>
+                <option value="light">الوضع النهاري</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div>حجم الخط القرآني</div>
+                <div id="set-font-size-label" style="font-size:0.82rem;color:var(--gold);">28 px</div>
+              </div>
+              <input type="range" id="set-font-size" class="range-slider" style="max-width:180px;" min="20" max="46" step="2" />
+            </div>
+            <div class="setting-row">
+              <span>نوع الخط القرآني</span>
+              <select id="set-font-family" class="select-control">
+                <option value="Amiri">خط Amiri</option>
+                <option value="Noto Naskh Arabic">خط Noto Naskh Arabic</option>
+                <option value="IBM Plex Sans Arabic">خط IBM Plex Sans Arabic</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>الزخارف الهندسية الإسلامية</span>
+              <label class="toggle-switch"><input type="checkbox" id="set-ornaments" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <span>الحركة والأنيميشن</span>
+              <label class="toggle-switch"><input type="checkbox" id="set-animations" /><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+
+          <!-- Audio Recitation -->
+          <div class="card">
+            <h2 style="font-family:var(--font-quran);font-size:1.35rem;margin-bottom:8px;">إعدادات التلاوة (الشيخ الحصري)</h2>
+            <div class="setting-row">
+              <span>مستوى الصوت</span>
+              <input type="range" id="set-audio-volume" class="range-slider" style="max-width:180px;" min="0" max="1" step="0.05" />
+            </div>
+            <div class="setting-row">
+              <span>سرعة التلاوة الافتراضية</span>
+              <select id="set-audio-speed" class="select-control">
+                <option value="0.75">0.75x</option>
+                <option value="1">1x (عادي)</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>وضع التكرار الافتراضي</span>
+              <select id="set-audio-repeat" class="select-control">
+                <option value="none">تلاوة متصلة</option>
+                <option value="single">تكرار الآية</option>
+                <option value="range">تكرار مجموعة آيات</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>مصدر التلاوة الصوتية</span>
+              <select id="set-audio-provider" class="select-control" style="max-width:240px;">
+                <option value="islamic_network">شبكة القرآن الإسلامية (الحصري)</option>
+                <option value="everyayah">EveryAyah (الحصري 128kbps)</option>
+                <option value="custom">رابط مصدر مخصص</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div style="width:100%;">
+                <label for="set-custom-audio-url" style="display:block;font-size:0.86rem;margin-bottom:6px;">رابط أساسي مخصص لملفات MP3 (اختياري، مثل 002001.mp3)</label>
+                <input type="url" id="set-custom-audio-url" class="input-control" style="width:100%;" placeholder="https://example.com/husary" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Notifications -->
+          <div class="card">
+            <h2 style="font-family:var(--font-quran);font-size:1.35rem;margin-bottom:8px;">التنبيهات</h2>
+            <div class="setting-row">
+              <span>تنبيهات أيام التسميع (السبت · الاثنين · الأربعاء)</span>
+              <label class="toggle-switch"><input type="checkbox" id="set-notify-days" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <span>تنبيهات إكمال هدف ٣٣ مرة</span>
+              <label class="toggle-switch"><input type="checkbox" id="set-notify-goal" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <span>تنبيهات الأذكار اليومية</span>
+              <label class="toggle-switch"><input type="checkbox" id="set-notify-adhkar" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <span>إشعارات المتصفح</span>
+              <button type="button" class="btn btn-outline btn-sm" id="request-browser-notif-btn">تفعيل الإذن</button>
+            </div>
+          </div>
+
+          <!-- Data Management -->
+          <div class="card">
+            <h2 style="font-family:var(--font-quran);font-size:1.35rem;margin-bottom:8px;">إدارة البيانات والنسخ الاحتياطي</h2>
+            <p id="local-backup-status" style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:14px;"></p>
+            <div style="display:grid;gap:10px;">
+              <button type="button" class="btn btn-primary" id="btn-export-data">تصدير البيانات (ملف JSON)</button>
+              <label class="btn btn-outline" style="cursor:pointer;">
+                <span>استيراد البيانات من ملف</span>
+                <input type="file" id="input-import-file" accept="application/json,.json" class="sr-only" />
+              </label>
+              <button type="button" class="btn btn-outline" id="btn-create-backup">إنشاء نسخة احتياطية محلية</button>
+              <button type="button" class="btn btn-outline" id="btn-restore-backup">استعادة النسخة الاحتياطية المحلية</button>
+              <button type="button" class="btn btn-danger" id="btn-reset-all-data">إعادة ضبط جميع البيانات</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="bottom-nav" aria-label="التنقل السفلي">
+      <a href="/index.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>الرئيسية</span></a>
+      <a href="/surah.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>المصحف</span></a>
+      <a href="/tasmee3.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>التسميع</span></a>
+      <a href="/adhkar.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span>الأذكار</span></a>
+      <a href="/achievements.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>الإنجازات</span></a>
+    </nav>
+  </div>
+  <div id="toast-container" class="toast-container"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

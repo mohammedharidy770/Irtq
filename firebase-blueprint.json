@@ -1,0 +1,359 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, preferences, and reading pointers isolated to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "currentFaceId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "onboardingDone": {
+          "type": "boolean"
+        },
+        "settings": {
+          "type": "object"
+        },
+        "lastRead": {
+          "type": "object"
+        },
+        "lastAudio": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "FaceProgress": {
+      "title": "FaceProgress",
+      "description": "Surah Al-Baqarah face or custom section 33x memorization progress.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "faceNumber": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mushafPage": {
+          "type": "number"
+        },
+        "startAyah": {
+          "type": "number"
+        },
+        "endAyah": {
+          "type": "number"
+        },
+        "ayahCount": {
+          "type": "number"
+        },
+        "target": {
+          "type": "number"
+        },
+        "count": {
+          "type": "number"
+        },
+        "isCustom": {
+          "type": "boolean"
+        },
+        "history": {
+          "type": "array"
+        },
+        "logs": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "id", "title", "count", "target", "updatedAt"]
+    },
+    "AdhkarProgress": {
+      "title": "AdhkarProgress",
+      "description": "User progress for an Adhkar category.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "counts": {
+          "type": "object"
+        },
+        "history": {
+          "type": "array"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "categoryId", "counts", "updatedAt"]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "User favorite ayah, face, or dhikr.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ayah", "face", "dhikr"]
+        },
+        "refId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "id", "type", "title", "updatedAt"]
+    },
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "User Mushaf ayah bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ayah": {
+          "type": "number"
+        },
+        "face": {
+          "type": "number"
+        },
+        "page": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "id", "ayah", "face", "page", "updatedAt"]
+    },
+    "UserNote": {
+      "title": "UserNote",
+      "description": "User reflection or memorization note linked to an ayah or face.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "ayahNumber": {
+          "type": "number"
+        },
+        "faceNumber": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "id", "title", "content", "updatedAt"]
+    },
+    "DailyRoutine": {
+      "title": "DailyRoutine",
+      "description": "Daily worship and memorization routine checklist + activity counts per date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "fajrPrayer": {
+          "type": "boolean"
+        },
+        "tilawahDone": {
+          "type": "boolean"
+        },
+        "tasmee3Done": {
+          "type": "boolean"
+        },
+        "morningAdhkar": {
+          "type": "boolean"
+        },
+        "eveningAdhkar": {
+          "type": "boolean"
+        },
+        "tadabburDone": {
+          "type": "boolean"
+        },
+        "tasmee3Count": {
+          "type": "number"
+        },
+        "adhkarTaps": {
+          "type": "number"
+        },
+        "quranActions": {
+          "type": "number"
+        },
+        "lastActionLabel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "date", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profile, settings, and reading/audio state."
+    },
+    "/users/{userId}/faces/{faceId}": {
+      "schema": { "$ref": "#/entities/FaceProgress" },
+      "description": "Per-face 33x Tasmee3 progress and history."
+    },
+    "/users/{userId}/adhkar/{categoryId}": {
+      "schema": { "$ref": "#/entities/AdhkarProgress" },
+      "description": "Per-category Adhkar progress."
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "User saved favorites."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BookmarkItem" },
+      "description": "User Mushaf bookmarks."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/UserNote" },
+      "description": "User Quran reflections and notes."
+    },
+    "/users/{userId}/routine/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyRoutine" },
+      "description": "Daily worship and memorization routine checklist and activity metrics."
+    }
+  }
+}
