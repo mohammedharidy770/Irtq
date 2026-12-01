@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   const appBasePath = new URL('./', self.registration.scope).pathname;
-  const appPath = url.pathname.startsWith(appBasePath) ? url.pathname.slice(appBasePath.length) : url.pathname.replace(/^\\//, '');
+  const appPath = url.pathname.startsWith(appBasePath) ? url.pathname.slice(appBasePath.length) : (url.pathname.startsWith('/') ? url.pathname.slice(1) : url.pathname);
 
   // Skip backend API routes and external audio MP3 streams
   if (appPath.startsWith('api/') || url.pathname.endsWith('.mp3') || url.hostname.includes('islamic.network') || url.hostname.includes('everyayah.com')) {
@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
     // HTML, CSS, JS, Data JSON, Manifest: Network first, fallback to cache
     if (
       request.mode === 'navigate' ||
-      url.pathname === './' ||
+      appPath === '' ||
       url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.css') ||
       url.pathname.endsWith('.js') ||
