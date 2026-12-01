@@ -206,7 +206,7 @@ export const BAQARAH_MUTASHABIHAT = [
 
 export async function loadQuranData() {
   if (quranCache) return quranCache;
-  const response = await fetch('/data/quran.json');
+  const response = await fetch('./data/quran.json');
   if (!response.ok) {
     throw new Error('تعذر تحميل بيانات سورة البقرة');
   }
@@ -216,7 +216,7 @@ export async function loadQuranData() {
 
 export async function loadTafsirData() {
   if (tafsirCache) return tafsirCache;
-  const response = await fetch('/data/tafsir.json');
+  const response = await fetch('./data/tafsir.json');
   if (!response.ok) {
     throw new Error('تعذر تحميل بيانات التفسير');
   }
@@ -226,7 +226,7 @@ export async function loadTafsirData() {
 
 export async function loadAdhkarData() {
   if (adhkarCache) return adhkarCache;
-  const response = await fetch('/data/adhkar.json');
+  const response = await fetch('./data/adhkar.json');
   if (!response.ok) {
     throw new Error('تعذر تحميل بيانات الأذكار');
   }
