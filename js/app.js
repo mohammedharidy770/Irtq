@@ -1269,7 +1269,7 @@ function isRunningStandalone() {
 
 function registerPWA() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+    navigator.serviceWorker.register('./service-worker.js').catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -1955,7 +1955,7 @@ async function runGlobalSearch(query) {
     html += ayahMatches
       .map(
         (a) => `
-      <a href="/surah.html?ayah=${a.number}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+      <a href="./surah.html?ayah=${a.number}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
         <div style="font-family:var(--font-quran);font-size:1.15rem;margin-bottom:4px;">${esc(a.text)}</div>
         <div style="font-size:0.8rem;color:var(--text-secondary);">الآية ${toArabicDigits(a.number)} · الوجه ${toArabicDigits(a.face)} · صفحة ${toArabicDigits(a.page)}</div>
       </a>`
@@ -1969,7 +1969,7 @@ async function runGlobalSearch(query) {
       .slice(0, 5)
       .map(
         ({ cat, item }) => `
-      <a href="/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+      <a href="./adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
         <div style="font-size:0.94rem;margin-bottom:4px;">${esc(item.text.slice(0, 120))}...</div>
         <div style="font-size:0.8rem;color:var(--text-secondary);">${esc(cat.title)}</div>
       </a>`
@@ -1983,7 +1983,7 @@ async function runGlobalSearch(query) {
       .slice(0, 5)
       .map(
         (n) => `
-      <a href="/notes.html" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+      <a href="./notes.html" class="card" style="display:block;margin-bottom:8px;padding:12px;">
         <div style="font-weight:700;">${esc(n.title)}</div>
         <div style="font-size:0.85rem;color:var(--text-secondary);">${esc(n.content.slice(0, 100))}</div>
       </a>`
@@ -2002,7 +2002,7 @@ function getFajrSpiritualWindow() {
     return {
       badge: 'وقت الفجر وأذكار الصباح',
       subtitle: 'بداية مباركة لليوم: صلاة الفجر، أذكار الصباح، ووجه جديد من سورة البقرة',
-      adhkarHref: '/adhkar-details.html?category=sabah',
+      adhkarHref: './adhkar-details.html?category=sabah',
       adhkarLabel: 'فتح أذكار الصباح'
     };
   }
@@ -2010,7 +2010,7 @@ function getFajrSpiritualWindow() {
     return {
       badge: 'ورد الضحى والتثبيت',
       subtitle: 'أفضل وقت لمراجعة وجهك بتدبر وتكرار التسميع للوصول إلى ٣٣ مرة',
-      adhkarHref: '/surah.html',
+      adhkarHref: './surah.html',
       adhkarLabel: 'فتح المصحف الآن'
     };
   }
@@ -2018,25 +2018,25 @@ function getFajrSpiritualWindow() {
     return {
       badge: 'وقت أذكار المساء والمراجعة',
       subtitle: 'حصّن مساءك بأذكار المساء وراجع محفوظك من سورة البقرة',
-      adhkarHref: '/adhkar-details.html?category=masaa',
+      adhkarHref: './adhkar-details.html?category=masaa',
       adhkarLabel: 'فتح أذكار المساء'
     };
   }
   return {
     badge: 'سكون الليل وأذكار النوم',
     subtitle: 'تلاوة هادئة وتدبر قبل النوم مع إتمام ورد التسميع وأذكار النوم',
-    adhkarHref: '/adhkar-details.html?category=nawm',
+    adhkarHref: './adhkar-details.html?category=nawm',
     adhkarLabel: 'فتح أذكار النوم'
   };
 }
 
 const DAILY_ROUTINE_ITEMS = [
-  { key: 'fajrPrayer', label: 'صلاة الفجر وبداية اليوم', href: '/adhkar-details.html?category=sabah' },
-  { key: 'tilawahDone', label: 'ورد التلاوة (سورة البقرة)', href: '/surah.html' },
-  { key: 'tasmee3Done', label: 'ورد التسميع (٣٣ مرة)', href: '/tasmee3.html' },
-  { key: 'morningAdhkar', label: 'أذكار الصباح', href: '/adhkar-details.html?category=sabah' },
-  { key: 'eveningAdhkar', label: 'أذكار المساء', href: '/adhkar-details.html?category=masaa' },
-  { key: 'tadabburDone', label: 'تفسير وتدبر آية', href: '/notes.html' }
+  { key: 'fajrPrayer', label: 'صلاة الفجر وبداية اليوم', href: './adhkar-details.html?category=sabah' },
+  { key: 'tilawahDone', label: 'ورد التلاوة (سورة البقرة)', href: './surah.html' },
+  { key: 'tasmee3Done', label: 'ورد التسميع (٣٣ مرة)', href: './tasmee3.html' },
+  { key: 'morningAdhkar', label: 'أذكار الصباح', href: './adhkar-details.html?category=sabah' },
+  { key: 'eveningAdhkar', label: 'أذكار المساء', href: './adhkar-details.html?category=masaa' },
+  { key: 'tadabburDone', label: 'تفسير وتدبر آية', href: './notes.html' }
 ];
 
 const PAGE_ROUTINES = {
@@ -2045,7 +2045,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'تفقد الوجه الحالي', href: '#home-hero-face', routineKey: 'tilawahDone', active: true },
       { label: 'تحقق من الورد اليومي', href: '#home-daily-routine-card', routineKey: 'fajrPrayer' },
-      { label: 'انتقل للتلاوة أو التسميع', href: '/tasmee3.html', routineKey: 'tasmee3Done' }
+      { label: 'انتقل للتلاوة أو التسميع', href: './tasmee3.html', routineKey: 'tasmee3Done' }
     ]
   },
   surah: {
@@ -2053,7 +2053,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'تلاوة واستماع بالحصري', href: '#surah-audio-dock', routineKey: 'tilawahDone', active: true },
       { label: 'فهم التفسير والمتشابهات', href: '#mushaf-reader-content', routineKey: 'tadabburDone' },
-      { label: 'اختبار الحفظ ثم التسميع', href: '/tasmee3.html', routineKey: 'tasmee3Done' }
+      { label: 'اختبار الحفظ ثم التسميع', href: './tasmee3.html', routineKey: 'tasmee3Done' }
     ]
   },
   tasmee3: {
@@ -2061,15 +2061,15 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'اختيار الوجه المطلوب', href: '#tasmee3-side-summary' },
       { label: 'تسجيل التكرار حتى ٣٣ مرة', href: '#tasmee3-counter-container', routineKey: 'tasmee3Done', active: true },
-      { label: 'مراجعة الأوجه وتوثيق الإنجاز', href: '/achievements.html' }
+      { label: 'مراجعة الأوجه وتوثيق الإنجاز', href: './achievements.html' }
     ]
   },
   adhkar: {
     title: 'روتين الأذكار اليومية',
     steps: [
-      { label: 'أذكار الصباح', href: '/adhkar-details.html?category=sabah', routineKey: 'morningAdhkar', active: true },
-      { label: 'أذكار المساء', href: '/adhkar-details.html?category=masaa', routineKey: 'eveningAdhkar' },
-      { label: 'أذكار ما بعد الصلاة والنوم', href: '/adhkar-details.html?category=nawm' }
+      { label: 'أذكار الصباح', href: './adhkar-details.html?category=sabah', routineKey: 'morningAdhkar', active: true },
+      { label: 'أذكار المساء', href: './adhkar-details.html?category=masaa', routineKey: 'eveningAdhkar' },
+      { label: 'أذكار ما بعد الصلاة والنوم', href: './adhkar-details.html?category=nawm' }
     ]
   },
   'adhkar-details': {
@@ -2077,7 +2077,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'قراءة الذكر بتركيز', href: '#adhkar-items-list', active: true },
       { label: 'الضغط حتى يكتمل العداد', href: '#adhkar-items-list' },
-      { label: 'العودة لباقي الأذكار', href: '/adhkar.html' }
+      { label: 'العودة لباقي الأذكار', href: './adhkar.html' }
     ]
   },
   achievements: {
@@ -2093,7 +2093,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'مراجعة الآيات المحفوظة', href: '#favorites-list', active: true },
       { label: 'الاستماع السريع للآية', href: '#favorites-list' },
-      { label: 'فتح الموضع في المصحف', href: '/surah.html' }
+      { label: 'فتح الموضع في المصحف', href: './surah.html' }
     ]
   },
   notes: {
@@ -2259,8 +2259,8 @@ async function initHomePage() {
           </div>
 
           <div class="hero-actions">
-            <a href="/tasmee3.html?face=${encodeURIComponent(currentFace.id)}" class="btn btn-primary btn-lg">الانتقال إلى التسميع</a>
-            <a href="/surah.html?face=${currentFace.faceNumber || 1}" class="btn btn-outline btn-lg">تلاوة الوجه</a>
+            <a href="./tasmee3.html?face=${encodeURIComponent(currentFace.id)}" class="btn btn-primary btn-lg">الانتقال إلى التسميع</a>
+            <a href="./surah.html?face=${currentFace.faceNumber || 1}" class="btn btn-outline btn-lg">تلاوة الوجه</a>
           </div>
         </div>
 
@@ -2315,7 +2315,7 @@ async function initHomePage() {
         <div class="stat-value stat-value-gold">${toArabicDigits(stats.adhkarOverallPercent)}٪</div>
         <div class="stat-sub">${toArabicDigits(stats.totalAdhkarCompletedCount)} / ${toArabicDigits(stats.totalAdhkarTarget)} ذكرًا</div>
       </div>
-      <a href="/surah.html?ayah=${lastRead.ayah}" class="stat-card card-interactive">
+      <a href="./surah.html?ayah=${lastRead.ayah}" class="stat-card card-interactive">
         <div class="stat-label">آخر موضع قراءة</div>
         <div class="stat-value" style="font-size:1.3rem;">الآية ${toArabicDigits(lastRead.ayah)}</div>
         <div class="stat-sub">الوجه ${toArabicDigits(lastRead.face)} · صفحة ${toArabicDigits(lastRead.page)}</div>
@@ -2393,8 +2393,8 @@ async function initHomePage() {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="/surah.html?face=${fObj.faceNumber}" class="btn btn-outline btn-sm">تلاوة الوجه</a>
-            <a href="/tasmee3.html?face=${encodeURIComponent(fObj.id)}" class="btn btn-primary btn-sm">تسميع الوجه</a>
+            <a href="./surah.html?face=${fObj.faceNumber}" class="btn btn-outline btn-sm">تلاوة الوجه</a>
+            <a href="./tasmee3.html?face=${encodeURIComponent(fObj.id)}" class="btn btn-primary btn-sm">تسميع الوجه</a>
           </div>
         </div>`;
 
@@ -2863,7 +2863,7 @@ async function initSurahPage() {
               <div class="mushaf-topbar-meta">الوجه ${toArabicDigits(face.faceNumber)} · الآيات ${toArabicDigits(face.startAyah)}–${toArabicDigits(face.endAyah)}</div>
               <div class="mushaf-topbar-left">
                 <div class="mushaf-ornate-plate">${esc(juzLabel)}</div>
-                <a href="/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
+                <a href="./index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </a>
               </div>
@@ -3417,7 +3417,7 @@ async function initTasmee3Page() {
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px;">
           <button type="button" class="btn btn-outline btn-sm" id="tasmee3-undo-btn" ${count <= 0 ? 'disabled' : ''}>تراجع</button>
           <button type="button" class="btn btn-danger btn-sm" id="tasmee3-reset-btn" ${count <= 0 ? 'disabled' : ''}>إعادة ضبط الوجه</button>
-          <a href="/surah.html?face=${face.faceNumber || 1}" class="btn btn-outline btn-sm">قراءة الوجه</a>
+          <a href="./surah.html?face=${face.faceNumber || 1}" class="btn btn-outline btn-sm">قراءة الوجه</a>
           <button type="button" class="btn btn-gold btn-sm" id="tasmee3-share-card-btn">بطاقة إنجاز (صورة)</button>
         </div>`;
 
@@ -3595,7 +3595,7 @@ async function initAdhkarPage() {
     const percent = totalTarget > 0 ? Math.round((totalDone / totalTarget) * 100) : 0;
 
     cardsHtml.push(`
-      <a href="/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card card-interactive" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+      <a href="./adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card card-interactive" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
         <div>
           <h2 style="font-family:var(--font-quran);font-size:1.38rem;margin-bottom:4px;">${esc(cat.title)}</h2>
           <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:8px;">${esc(cat.description)}</p>
@@ -3673,7 +3673,7 @@ async function initAdhkarDetailsPage() {
       headerEl.innerHTML = `
         <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;">
           <div>
-            <a href="/adhkar.html" style="font-size:0.86rem;color:var(--green-primary);font-weight:600;">← العودة إلى أقسام الأذكار</a>
+            <a href="./adhkar.html" style="font-size:0.86rem;color:var(--green-primary);font-weight:600;">← العودة إلى أقسام الأذكار</a>
             <h1 class="page-title" style="margin-top:4px;">${esc(category.title)}</h1>
             <p class="page-subtitle">${esc(category.description)}</p>
             <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
@@ -4086,10 +4086,10 @@ async function initFavoritesPage() {
 
     listEl.innerHTML = items
       .map((fav) => {
-        let openHref = '/index.html';
-        if (fav.type === 'ayah') openHref = `/surah.html?ayah=${fav.refId}`;
-        else if (fav.type === 'face') openHref = `/tasmee3.html?face=${encodeURIComponent(fav.refId)}`;
-        else if (fav.type === 'dhikr') openHref = `/adhkar-details.html?category=${encodeURIComponent(fav.extra?.categoryId || 'sabah')}`;
+        let openHref = './index.html';
+        if (fav.type === 'ayah') openHref = `./surah.html?ayah=${fav.refId}`;
+        else if (fav.type === 'face') openHref = `./tasmee3.html?face=${encodeURIComponent(fav.refId)}`;
+        else if (fav.type === 'dhikr') openHref = `./adhkar-details.html?category=${encodeURIComponent(fav.extra?.categoryId || 'sabah')}`;
 
         return `
           <div class="card" style="margin-bottom:14px;">
@@ -4201,8 +4201,8 @@ async function initNotesPage() {
             <h3 style="font-family:var(--font-quran);font-size:1.35rem;">${esc(n.title)}</h3>
             <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">
               ${formatDateAr(n.createdAt)}
-              ${n.ayahNumber ? ` · <a href="/surah.html?ayah=${n.ayahNumber}" style="color:var(--green-primary);">الآية ${toArabicDigits(n.ayahNumber)}</a>` : ''}
-              ${n.faceNumber ? ` · <a href="/surah.html?face=${n.faceNumber}" style="color:var(--green-primary);">الوجه ${toArabicDigits(n.faceNumber)}</a>` : ''}
+              ${n.ayahNumber ? ` · <a href="./surah.html?ayah=${n.ayahNumber}" style="color:var(--green-primary);">الآية ${toArabicDigits(n.ayahNumber)}</a>` : ''}
+              ${n.faceNumber ? ` · <a href="./surah.html?face=${n.faceNumber}" style="color:var(--green-primary);">الوجه ${toArabicDigits(n.faceNumber)}</a>` : ''}
             </div>
           </div>
           <div style="display:flex;gap:8px;">
