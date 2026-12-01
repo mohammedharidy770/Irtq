@@ -25,7 +25,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 import { TASMEE3_TARGET } from './data.js';
 
 const firebaseApp = initializeApp(firebaseConfig);
