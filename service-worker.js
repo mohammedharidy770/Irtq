@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maqraa-artaqi-v4';
+const CACHE_NAME = 'maqraa-artaqi-v5';
 
 const CORE_ASSETS = [
   './',
@@ -52,9 +52,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  const appBasePath = new URL('./', self.registration.scope).pathname;
+  const appPath = url.pathname.startsWith(appBasePath) ? url.pathname.slice(appBasePath.length) : url.pathname.replace(/^\\//, '');
 
   // Skip backend API routes and external audio MP3 streams
-  if (url.pathname.startsWith('./api/') || url.pathname.endsWith('.mp3') || url.hostname.includes('islamic.network') || url.hostname.includes('everyayah.com')) {
+  if (appPath.startsWith('api/') || url.pathname.endsWith('.mp3') || url.hostname.includes('islamic.network') || url.hostname.includes('everyayah.com')) {
     return;
   }
 
@@ -98,7 +100,7 @@ self.addEventListener('fetch', (event) => {
           .catch(() =>
             caches.match(request).then((c) => {
               if (c) return c;
-              if (request.mode === 'navigate') return caches.match('./index.html');
+              if (request.mode === 'navigate') return caches.match(new URL('./index.html', self.registration.scope).href);
               return new Response('', { status: 503, statusText: 'Offline' });
             })
           )
