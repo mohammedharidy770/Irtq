@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maqraa-artaqi-v5';
+const CACHE_NAME = 'maqraa-artaqi-v6';
 
 const CORE_ASSETS = [
   './',
