@@ -3,33 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>سورة البقرة — مَقْرَأَةُ ارْتَقِ</title>
-  <meta name="description" content="قراءة وتلاوة وتفسير سورة البقرة كاملة بالرسم العثماني بصوت الشيخ الحصري." />
+  <title>المصحف الشريف — مَقْرَأَةُ ارْتَقِ</title>
+  <meta name="description" content="قراءة وتلاوة وتفسير القرآن الكريم كاملًا بالرسم العثماني بصوت الشيخ الحصري (١١٤ سورة · ٦٠٤ صفحات)." />
   <meta name="theme-color" content="#061A12" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg" />
-  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css" />
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
-        "firebase/app": "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js",
-        "firebase/auth": "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js"
-      }
-    }
-  </script>
+  <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body data-page="surah">
   <div class="app-shell">
     <header class="top-header">
-      <a href="./index.html" class="brand-link">
+      <a href="/index.html" class="brand-link">
         <span class="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 64 64" fill="none"><rect x="14" y="14" width="36" height="36" rx="4" stroke="#D49E32" stroke-width="2.5"/><rect x="14" y="14" width="36" height="36" rx="4" stroke="#D49E32" stroke-width="2.5" transform="rotate(45 32 32)"/><circle cx="32" cy="32" r="10" fill="#147E54" stroke="#D49E32" stroke-width="2"/></svg>
         </span>
@@ -44,7 +32,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span class="notification-count-badge" id="header-notif-badge" data-count="0"></span>
         </button>
-        <a href="./settings.html" class="icon-btn" aria-label="الإعدادات">
+        <a href="/settings.html" class="icon-btn" aria-label="الإعدادات">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </a>
         <button type="button" class="icon-btn" id="header-theme-btn" aria-label="تبديل المظهر">
@@ -56,16 +44,17 @@
     <div class="app-body-layout">
       <aside class="desktop-sidebar" aria-label="القائمة الجانبية">
         <nav class="sidebar-nav-list">
-          <a href="./index.html" class="sidebar-nav-item">الرئيسية</a>
-          <a href="./surah.html" class="sidebar-nav-item active">المصحف — سورة البقرة</a>
-          <a href="./tasmee3.html" class="sidebar-nav-item">التسميع (٣٣ مرة)</a>
-          <a href="./adhkar.html" class="sidebar-nav-item">الأذكار اليومية</a>
-          <a href="./achievements.html" class="sidebar-nav-item">الإنجازات والشارات</a>
+          <a href="/index.html" class="sidebar-nav-item">الرئيسية</a>
+          <a href="/surah.html" class="sidebar-nav-item active">المصحف الشريف</a>
+          <a href="/prayers.html" class="sidebar-nav-item">مواقيت وتتبع الصلاة</a>
+          <a href="/tasmee3.html" class="sidebar-nav-item">التسميع (٣٣ مرة)</a>
+          <a href="/adhkar.html" class="sidebar-nav-item">الأذكار اليومية</a>
+          <a href="/achievements.html" class="sidebar-nav-item">الإنجازات والشارات</a>
         </nav>
         <div class="sidebar-secondary-links">
-          <a href="./favorites.html" class="sidebar-nav-item">المفضلة</a>
-          <a href="./notes.html" class="sidebar-nav-item">الملاحظات والتدبر</a>
-          <a href="./settings.html" class="sidebar-nav-item">الإعدادات والنسخ</a>
+          <a href="/favorites.html" class="sidebar-nav-item">المفضلة</a>
+          <a href="/notes.html" class="sidebar-nav-item">الملاحظات والتدبر</a>
+          <a href="/settings.html" class="sidebar-nav-item">الإعدادات والنسخ</a>
         </div>
       </aside>
 
@@ -85,26 +74,30 @@
         <div id="surah-tools-drawer" class="surah-tools-drawer">
           <section class="mushaf-toolbar" aria-label="أدوات القراءة">
             <div class="surah-drawer-meta">
-              <h1 class="surah-drawer-title">سُورَةُ البَقَرَةِ</h1>
-              <span class="surah-drawer-stats">مدنية · ٢٨٦ آية · ٤٨ صفحة (٢–٤٩)</span>
+              <h1 class="surah-drawer-title" id="surah-drawer-title">المصحف الشريف</h1>
+              <span class="surah-drawer-stats" id="surah-drawer-stats">١١٤ سورة · ٦٠٤ صفحات · ٣٠ جزءًا</span>
             </div>
 
             <div class="toolbar-primary-row">
               <div class="toolbar-group">
+                <button type="button" class="btn btn-gold btn-sm" id="surah-index-open-btn">فهرس السور والأجزاء</button>
+                <select id="surah-select" class="select-control" aria-label="اختر السورة"></select>
                 <select id="surah-face-select" class="select-control" aria-label="اختر الوجه"></select>
-                <input type="search" id="surah-search-input" class="input-control" placeholder="ابحث عن آية..." />
+                <input type="search" id="surah-search-input" class="input-control" placeholder="ابحث في السورة أو القرآن..." />
               </div>
               <div class="toolbar-group">
                 <button type="button" class="btn btn-outline btn-sm" id="font-inc-btn" title="تكبير الخط">أ+</button>
                 <button type="button" class="btn btn-outline btn-sm" id="font-dec-btn" title="تصغير الخط">أ-</button>
-                <button type="button" class="btn btn-outline btn-sm" id="surah-face-tafsir-btn">تفسير الوجه</button>
+                <button type="button" class="btn btn-outline btn-sm" id="surah-face-tafsir-btn">تفسير الصفحة</button>
+                <button type="button" class="btn btn-outline btn-sm" id="surah-theme-cycle-btn">المظهر</button>
                 <button type="button" class="btn btn-outline btn-sm" id="surah-audio-toggle-btn">إخفاء المشغل</button>
               </div>
             </div>
 
             <div class="toolbar-secondary-row" id="surah-secondary-toolbar">
-              <input type="number" id="surah-jump-ayah-input" class="input-control" style="width:110px;" min="1" max="286" placeholder="آية ١–٢٨٦" />
+              <input type="number" id="surah-jump-ayah-input" class="input-control" style="width:110px;" min="1" placeholder="رقم الآية" />
               <button type="button" class="btn btn-outline btn-sm" id="surah-jump-ayah-btn">انتقال</button>
+              <select id="surah-juz-select" class="select-control" aria-label="اختر الجزء"></select>
               <select id="surah-page-select" class="select-control" aria-label="اختر الصفحة"></select>
               <button type="button" class="btn btn-outline btn-sm" id="surah-hifz-mode-btn">اختبار الحفظ</button>
               <button type="button" class="btn btn-outline btn-sm" id="surah-mutashabihat-btn">المتشابهات</button>
@@ -200,9 +193,9 @@
                 <input type="number" id="audio-face-loop-count" class="input-control" style="width:68px;min-height:36px;padding:4px 8px;" min="1" max="99" value="3" title="عدد مرات تكرار الوجه" />
               </div>
               <div id="audio-range-controls" class="audio-subcontrols">
-                <input type="number" id="audio-range-start" class="input-control" style="width:74px;min-height:36px;padding:4px 8px;" min="1" max="286" value="1" title="من الآية" />
+                <input type="number" id="audio-range-start" class="input-control" style="width:74px;min-height:36px;padding:4px 8px;" min="1" value="1" title="من الآية" />
                 <span style="font-size:0.82rem;">إلى</span>
-                <input type="number" id="audio-range-end" class="input-control" style="width:74px;min-height:36px;padding:4px 8px;" min="1" max="286" value="5" title="إلى الآية" />
+                <input type="number" id="audio-range-end" class="input-control" style="width:74px;min-height:36px;padding:4px 8px;" min="1" value="5" title="إلى الآية" />
                 <span style="font-size:0.82rem;">عدد</span>
                 <input type="number" id="audio-range-count" class="input-control" style="width:64px;min-height:36px;padding:4px 8px;" min="1" max="99" value="3" title="عدد التكرارات" />
               </div>
@@ -218,11 +211,12 @@
     </div>
 
     <nav class="bottom-nav" aria-label="التنقل السفلي">
-      <a href="./index.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>الرئيسية</span></a>
-      <a href="./surah.html" class="bottom-nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>المصحف</span></a>
-      <a href="./tasmee3.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>التسميع</span></a>
-      <a href="./adhkar.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span>الأذكار</span></a>
-      <a href="./achievements.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>الإنجازات</span></a>
+      <a href="/index.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>الرئيسية</span></a>
+      <a href="/surah.html" class="bottom-nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>المصحف</span></a>
+      <a href="/prayers.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M12 3v2"/></svg><span>الصلاة</span></a>
+      <a href="/tasmee3.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>التسميع</span></a>
+      <a href="/adhkar.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span>الأذكار</span></a>
+      <a href="/achievements.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>إنجازاتي</span></a>
     </nav>
   </div>
 
@@ -271,6 +265,7 @@
       </div>
       <div class="modal-body">
         <form id="surah-note-form" style="display:grid;gap:12px;">
+          <input type="hidden" id="surah-note-surah" />
           <input type="hidden" id="surah-note-ayah" />
           <input type="hidden" id="surah-note-face" />
           <input type="text" id="surah-note-title" class="input-control" placeholder="عنوان الملاحظة" required />
@@ -285,7 +280,7 @@
   <div id="mutashabihat-modal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-sheet" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3 class="modal-title" id="mutashabihat-modal-title">متشابهات سورة البقرة</h3>
+        <h3 class="modal-title" id="mutashabihat-modal-title">المتشابهات القرآنية</h3>
         <button type="button" class="icon-btn" data-close-modal="mutashabihat-modal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body" id="mutashabihat-modal-body"></div>
@@ -303,7 +298,26 @@
     </div>
   </div>
 
+  <!-- Surah / Juz / Page Index Modal -->
+  <div id="surah-index-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title">فهرس المصحف الشريف</h3>
+        <button type="button" class="icon-btn" data-close-modal="surah-index-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="surah-index-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-index-tab="surahs">السور (١١٤)</button>
+          <button type="button" class="tab-btn" data-index-tab="juz">الأجزاء (٣٠)</button>
+          <button type="button" class="tab-btn" data-index-tab="pages">الصفحات (٦٠٤)</button>
+        </div>
+        <input type="search" id="surah-index-search" class="input-control" style="width:100%;margin-bottom:14px;" placeholder="ابحث عن سورة أو رقم جزء أو رقم صفحة..." />
+        <div id="surah-index-body"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
-<script type="module" src="./js/app.js"></script>
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>

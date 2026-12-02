@@ -29,6 +29,9 @@
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "currentSurah": {
+          "type": "number"
+        },
         "onboardingDone": {
           "type": "boolean"
         },
@@ -54,7 +57,7 @@
     },
     "FaceProgress": {
       "title": "FaceProgress",
-      "description": "Surah Al-Baqarah face or custom section 33x memorization progress.",
+      "description": "Quran surah face, Mushaf page, or custom section 33x memorization progress.",
       "type": "object",
       "properties": {
         "userId": {
@@ -68,6 +71,9 @@
           "minLength": 1,
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "surahNumber": {
+          "type": "number"
         },
         "faceNumber": {
           "type": "number"
@@ -87,6 +93,12 @@
           "type": "number"
         },
         "ayahCount": {
+          "type": "number"
+        },
+        "globalStart": {
+          "type": "number"
+        },
+        "globalEnd": {
           "type": "number"
         },
         "target": {
@@ -207,7 +219,13 @@
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "surahNumber": {
+          "type": "number"
+        },
         "ayah": {
+          "type": "number"
+        },
+        "globalAyah": {
           "type": "number"
         },
         "face": {
@@ -254,6 +272,9 @@
           "minLength": 1,
           "maxLength": 4000
         },
+        "surahNumber": {
+          "type": "number"
+        },
         "ayahNumber": {
           "type": "number"
         },
@@ -288,6 +309,18 @@
           "maxLength": 10
         },
         "fajrPrayer": {
+          "type": "boolean"
+        },
+        "dhuhrPrayer": {
+          "type": "boolean"
+        },
+        "asrPrayer": {
+          "type": "boolean"
+        },
+        "maghribPrayer": {
+          "type": "boolean"
+        },
+        "ishaPrayer": {
           "type": "boolean"
         },
         "tilawahDone": {

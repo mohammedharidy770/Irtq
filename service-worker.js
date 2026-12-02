@@ -1,28 +1,31 @@
 const CACHE_NAME = 'maqraa-artaqi-v6';
 
 const CORE_ASSETS = [
-  './',
-  './index.html',
-  './surah.html',
-  './tasmee3.html',
-  './adhkar.html',
-  './adhkar-details.html',
-  './achievements.html',
-  './settings.html',
-  './favorites.html',
-  './notes.html',
-  './css/style.css',
-  './js/app.js',
-  './js/data.js',
-  './js/storage.js',
-  './data/quran.json',
-  './data/tafsir.json',
-  './data/adhkar.json',
-  './manifest.json',
-  './assets/icons/icon.svg',
-  './assets/icons/pwa-192x192.png',
-  './assets/icons/pwa-512x512.png',
-  './assets/icons/apple-touch-icon.png'
+  '/',
+  '/index.html',
+  '/surah.html',
+  '/prayers.html',
+  '/tasmee3.html',
+  '/adhkar.html',
+  '/adhkar-details.html',
+  '/achievements.html',
+  '/settings.html',
+  '/favorites.html',
+  '/notes.html',
+  '/css/style.css',
+  '/js/app.js',
+  '/js/data.js',
+  '/js/prayers.js',
+  '/js/storage.js',
+  '/data/quran-meta.json',
+  '/data/surahs/1.json',
+  '/data/surahs/2.json',
+  '/data/adhkar.json',
+  '/manifest.json',
+  '/assets/icons/icon.svg',
+  '/assets/icons/pwa-192x192.png',
+  '/assets/icons/pwa-512x512.png',
+  '/assets/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -52,11 +55,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  const appBasePath = new URL('./', self.registration.scope).pathname;
-  const appPath = url.pathname.startsWith(appBasePath) ? url.pathname.slice(appBasePath.length) : (url.pathname.startsWith('/') ? url.pathname.slice(1) : url.pathname);
 
   // Skip backend API routes and external audio MP3 streams
-  if (appPath.startsWith('api/') || url.pathname.endsWith('.mp3') || url.hostname.includes('islamic.network') || url.hostname.includes('everyayah.com')) {
+  if (url.pathname.startsWith('/api/') || url.pathname.endsWith('.mp3') || url.hostname.includes('islamic.network') || url.hostname.includes('everyayah.com')) {
     return;
   }
 
@@ -79,10 +80,29 @@ self.addEventListener('fetch', (event) => {
 
   // Same-origin requests
   if (url.origin === self.location.origin) {
-    // HTML, CSS, JS, Data JSON, Manifest: Network first, fallback to cache
+    // Immutable Quran & Adhkar JSON data + icons: Cache First for instant loads
+    if (url.pathname.startsWith('/data/') || url.pathname.startsWith('/assets/')) {
+      event.respondWith(
+        caches.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request)
+            .then((response) => {
+              if (response && response.status === 200) {
+                const clone = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+              }
+              return response;
+            })
+            .catch(() => new Response('', { status: 503, statusText: 'Offline' }));
+        })
+      );
+      return;
+    }
+
+    // HTML, CSS, JS, Manifest: Network first, fallback to cache
     if (
       request.mode === 'navigate' ||
-      appPath === '' ||
+      url.pathname === '/' ||
       url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.css') ||
       url.pathname.endsWith('.js') ||
@@ -100,7 +120,7 @@ self.addEventListener('fetch', (event) => {
           .catch(() =>
             caches.match(request).then((c) => {
               if (c) return c;
-              if (request.mode === 'navigate') return caches.match(new URL('./index.html', self.registration.scope).href);
+              if (request.mode === 'navigate') return caches.match('/index.html');
               return new Response('', { status: 503, statusText: 'Offline' });
             })
           )
@@ -108,7 +128,7 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // Icons & static media: Cache first, background refresh
+    // Other static media: Cache first, background refresh
     event.respondWith(
       caches.match(request).then((cached) => {
         const fetchPromise = fetch(request)

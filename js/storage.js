@@ -1,6 +1,6 @@
 /**
  * storage.js — إدارة IndexedDB و LocalStorage والمزامنة السحابية وتسجيل الدخول (Firebase Auth + Firestore)
- * مقرأة ارتقِ
+ * مقرأة ارتقِ — يدعم المصحف الشريف كاملًا (١١٤ سورة · ٦٠٤ صفحات) مع التوافق الكامل مع بيانات سورة البقرة السابقة
  */
 
 import { initializeApp } from 'firebase/app';
@@ -65,16 +65,7 @@ export function handleFirestoreError(error, operationType, path) {
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('يرجى التحقق من اتصال الإنترنت وإعدادات السحابة.');
-    }
-  }
-}
-testConnection();
+// Avoid eager server ping on every page load to keep navigation instantaneous.
 
 const DB_NAME = 'MaqraaArtaqiDB';
 const DB_VERSION = 1;
@@ -84,6 +75,7 @@ const LS_KEYS = {
   LAST_READ: 'artaqi_last_read',
   LAST_AUDIO: 'artaqi_last_audio',
   CURRENT_FACE: 'artaqi_current_face',
+  CURRENT_SURAH: 'artaqi_current_surah',
   ONBOARDING_DONE: 'artaqi_onboarding_done',
   AUDIO_HIDDEN: 'artaqi_audio_hidden'
 };
@@ -102,11 +94,16 @@ export const DEFAULT_SETTINGS = {
   notifyTasmee3Days: true,
   notifyGoal: true,
   notifyAdhkar: true,
-  notificationsEnabled: false
+  notificationsEnabled: false,
+  prayerLocation: null
 };
 
 export const DEFAULT_DAILY_ROUTINE = {
   fajrPrayer: false,
+  dhuhrPrayer: false,
+  asrPrayer: false,
+  maghribPrayer: false,
+  ishaPrayer: false,
   tilawahDone: false,
   tasmee3Done: false,
   morningAdhkar: false,
@@ -118,6 +115,14 @@ let dbPromise = null;
 let cloudUnsubscribes = [];
 let activeSyncUid = null;
 let syncPromise = null;
+
+export function inferSurahFromFaceId(faceId) {
+  const s = String(faceId || '');
+  const m = s.match(/^s(\d+)-f\d+$/);
+  if (m) return Math.max(1, Math.min(114, Number(m[1])));
+  if (/^face-\d+$/.test(s)) return 2;
+  return null;
+}
 
 function openDB() {
   if (dbPromise) return dbPromise;
@@ -157,6 +162,12 @@ function openDB() {
   return dbPromise;
 }
 
+const idbAllCache = new Map();
+
+function invalidateStoreCache(storeName) {
+  idbAllCache.delete(storeName);
+}
+
 async function idbGet(storeName, key) {
   const idb = await openDB();
   return new Promise((resolve, reject) => {
@@ -169,17 +180,28 @@ async function idbGet(storeName, key) {
 }
 
 async function idbGetAll(storeName) {
-  const idb = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = idb.transaction(storeName, 'readonly');
-    const store = tx.objectStore(storeName);
-    const req = store.getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
+  if (idbAllCache.has(storeName)) {
+    return idbAllCache.get(storeName);
+  }
+  const p = openDB().then(
+    (idb) =>
+      new Promise((resolve, reject) => {
+        const tx = idb.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      })
+  ).catch((err) => {
+    idbAllCache.delete(storeName);
+    throw err;
   });
+  idbAllCache.set(storeName, p);
+  return p;
 }
 
 async function idbPut(storeName, value) {
+  invalidateStoreCache(storeName);
   const idb = await openDB();
   return new Promise((resolve, reject) => {
     const tx = idb.transaction(storeName, 'readwrite');
@@ -190,7 +212,23 @@ async function idbPut(storeName, value) {
   });
 }
 
+async function idbPutMany(storeName, values) {
+  if (!values || !values.length) return [];
+  invalidateStoreCache(storeName);
+  const idb = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    for (const val of values) {
+      store.put(val);
+    }
+    tx.oncomplete = () => resolve(values);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 async function idbDelete(storeName, key) {
+  invalidateStoreCache(storeName);
   const idb = await openDB();
   return new Promise((resolve, reject) => {
     const tx = idb.transaction(storeName, 'readwrite');
@@ -202,6 +240,7 @@ async function idbDelete(storeName, key) {
 }
 
 async function idbClear(storeName) {
+  invalidateStoreCache(storeName);
   const idb = await openDB();
   return new Promise((resolve, reject) => {
     const tx = idb.transaction(storeName, 'readwrite');
@@ -263,6 +302,7 @@ async function pushProfileToCloud(partial = {}) {
       email: String(user?.email || '').slice(0, 160),
       photoUrl: String(user?.photoURL || '').slice(0, 500),
       currentFaceId: sanitizeId(getCurrentFaceId()) || 'face-1',
+      currentSurah: getCurrentSurahNumber(),
       onboardingDone: getOnboardingDone(),
       settings: getSettings(),
       lastRead: getLastRead(),
@@ -318,21 +358,30 @@ async function deleteDocFromCloud(subcollection, docId) {
 }
 
 function buildFaceCloudPayload(face) {
-  return {
+  const inferredSurah = Number(face.surahNumber) || inferSurahFromFaceId(face.id) || 2;
+  const payload = {
     userId: getVerifiedUid(),
     id: sanitizeId(face.id),
-    faceNumber: Number(face.faceNumber) || 0,
+    surahNumber: Math.max(0, Math.min(114, inferredSurah)),
+    faceNumber: Math.max(0, Math.min(604, Number(face.faceNumber) || 0)),
     title: String(face.title || `الوجه ${face.faceNumber || 1}`).slice(0, 120),
-    mushafPage: Number(face.mushafPage) || 2,
-    startAyah: Number(face.startAyah) || 1,
-    endAyah: Number(face.endAyah) || 1,
-    ayahCount: Number(face.ayahCount) || 1,
-    target: Number(face.target) || TASMEE3_TARGET,
+    mushafPage: Math.max(1, Math.min(604, Number(face.mushafPage) || 2)),
+    startAyah: Math.max(1, Math.min(286, Number(face.startAyah) || 1)),
+    endAyah: Math.max(1, Math.min(286, Number(face.endAyah) || 1)),
+    ayahCount: Math.max(1, Math.min(286, Number(face.ayahCount) || 1)),
+    target: Math.max(1, Math.min(500, Number(face.target) || TASMEE3_TARGET)),
     count: Math.max(0, Number(face.count) || 0),
     isCustom: Boolean(face.isCustom),
     history: Array.isArray(face.history) ? face.history.slice(-500) : [],
     logs: Array.isArray(face.logs) ? face.logs.slice(0, 200) : []
   };
+  if (face.globalStart >= 1 && face.globalStart <= 6236) {
+    payload.globalStart = Number(face.globalStart);
+  }
+  if (face.globalEnd >= 1 && face.globalEnd <= 6236) {
+    payload.globalEnd = Number(face.globalEnd);
+  }
+  return payload;
 }
 
 function buildAdhkarCloudPayload(prog) {
@@ -350,6 +399,10 @@ function buildRoutineCloudPayload(act) {
     userId: getVerifiedUid(),
     date: String(act.date || getTodayDateKey()).slice(0, 10),
     fajrPrayer: Boolean(act.fajrPrayer),
+    dhuhrPrayer: Boolean(act.dhuhrPrayer),
+    asrPrayer: Boolean(act.asrPrayer),
+    maghribPrayer: Boolean(act.maghribPrayer),
+    ishaPrayer: Boolean(act.ishaPrayer),
     tilawahDone: Boolean(act.tilawahDone),
     tasmee3Done: Boolean(act.tasmee3Done),
     morningAdhkar: Boolean(act.morningAdhkar),
@@ -435,7 +488,6 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
 
   activeSyncUid = uid;
   syncPromise = (async () => {
-    // 1. Profile
     const userRef = doc(db, 'users', uid);
     const userPath = `users/${uid}`;
     let userSnap;
@@ -462,12 +514,14 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
       if (data.currentFaceId) {
         localStorage.setItem(LS_KEYS.CURRENT_FACE, String(data.currentFaceId));
       }
+      if (data.currentSurah >= 1 && data.currentSurah <= 114) {
+        localStorage.setItem(LS_KEYS.CURRENT_SURAH, String(data.currentSurah));
+      }
       if (typeof data.onboardingDone === 'boolean') {
         localStorage.setItem(LS_KEYS.ONBOARDING_DONE, data.onboardingDone ? '1' : '0');
       }
     }
 
-    // 2. Subcollections smart two-way merge (or preferLocal when importing backup)
     async function mergeSubcollection(subName, storeName, keyField, buildPayload) {
       const colPath = `users/${uid}/${subName}`;
       const q = query(collection(db, 'users', uid, subName), where('userId', '==', uid));
@@ -544,19 +598,30 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
       extra: item.extra && typeof item.extra === 'object' ? item.extra : {},
       createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 64)
     }));
-    await mergeSubcollection('bookmarks', 'bookmarks', 'id', (item) => ({
-      id: sanitizeId(item.id),
-      ayah: Number(item.ayah) || 1,
-      face: Number(item.face) || 1,
-      page: Number(item.page) || 2,
-      createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 64)
-    }));
+    await mergeSubcollection('bookmarks', 'bookmarks', 'id', (item) => {
+      const payload = {
+        id: sanitizeId(item.id),
+        surahNumber: Math.max(1, Math.min(114, Number(item.surahNumber) || 2)),
+        ayah: Math.max(1, Math.min(286, Number(item.ayah) || 1)),
+        face: Math.max(1, Math.min(604, Number(item.face) || 1)),
+        page: Math.max(1, Math.min(604, Number(item.page) || 2)),
+        createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 64)
+      };
+      if (item.globalAyah >= 1 && item.globalAyah <= 6236) {
+        payload.globalAyah = Number(item.globalAyah);
+      }
+      return payload;
+    });
     await mergeSubcollection('notes', 'notes', 'id', (item) => ({
       id: sanitizeId(item.id),
       title: String(item.title || 'ملاحظة قرآنية').slice(0, 160),
       content: String(item.content || '').slice(0, 4000),
-      ayahNumber: item.ayahNumber ? Number(item.ayahNumber) : null,
-      faceNumber: item.faceNumber !== null && item.faceNumber !== undefined ? Number(item.faceNumber) : null,
+      surahNumber: item.surahNumber ? Math.max(1, Math.min(114, Number(item.surahNumber))) : null,
+      ayahNumber: item.ayahNumber ? Math.max(1, Math.min(286, Number(item.ayahNumber))) : null,
+      faceNumber:
+        item.faceNumber !== null && item.faceNumber !== undefined
+          ? Math.max(0, Math.min(604, Number(item.faceNumber)))
+          : null,
       createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 64)
     }));
 
@@ -631,17 +696,28 @@ export function saveSettings(partial) {
 export function getLastRead() {
   try {
     const raw = localStorage.getItem(LS_KEYS.LAST_READ);
-    return raw ? JSON.parse(raw) : { ayah: 1, face: 1, page: 2, updatedAt: null };
+    if (!raw) return { surahNumber: 2, ayah: 1, face: 1, page: 2, updatedAt: null };
+    const parsed = JSON.parse(raw);
+    return {
+      surahNumber: Math.max(1, Math.min(114, Number(parsed.surahNumber) || 2)),
+      ayah: Math.max(1, Number(parsed.ayah) || 1),
+      face: Math.max(1, Number(parsed.face) || 1),
+      page: Math.max(1, Math.min(604, Number(parsed.page) || 2)),
+      globalNumber: parsed.globalNumber ? Number(parsed.globalNumber) : null,
+      updatedAt: parsed.updatedAt || null
+    };
   } catch {
-    return { ayah: 1, face: 1, page: 2, updatedAt: null };
+    return { surahNumber: 2, ayah: 1, face: 1, page: 2, updatedAt: null };
   }
 }
 
-export function saveLastRead({ ayah, face, page }) {
+export function saveLastRead({ surahNumber = 2, ayah, globalNumber = null, face, page }) {
   const payload = {
-    ayah: Number(ayah) || 1,
-    face: Number(face) || 1,
-    page: Number(page) || 2,
+    surahNumber: Math.max(1, Math.min(114, Number(surahNumber) || 2)),
+    ayah: Math.max(1, Number(ayah) || 1),
+    face: Math.max(1, Number(face) || 1),
+    page: Math.max(1, Math.min(604, Number(page) || 1)),
+    globalNumber: globalNumber ? Number(globalNumber) : null,
     updatedAt: new Date().toISOString()
   };
   try {
@@ -656,15 +732,25 @@ export function saveLastRead({ ayah, face, page }) {
 export function getLastAudio() {
   try {
     const raw = localStorage.getItem(LS_KEYS.LAST_AUDIO);
-    return raw ? JSON.parse(raw) : { ayah: 1, position: 0, updatedAt: null };
+    if (!raw) return { surahNumber: 2, ayah: 1, position: 0, updatedAt: null };
+    const parsed = JSON.parse(raw);
+    return {
+      surahNumber: Math.max(1, Math.min(114, Number(parsed.surahNumber) || 2)),
+      ayah: Math.max(1, Number(parsed.ayah) || 1),
+      globalNumber: parsed.globalNumber ? Number(parsed.globalNumber) : null,
+      position: Number(parsed.position) || 0,
+      updatedAt: parsed.updatedAt || null
+    };
   } catch {
-    return { ayah: 1, position: 0, updatedAt: null };
+    return { surahNumber: 2, ayah: 1, position: 0, updatedAt: null };
   }
 }
 
-export function saveLastAudio({ ayah, position }) {
+export function saveLastAudio({ surahNumber = 2, ayah, globalNumber = null, position }) {
   const payload = {
-    ayah: Number(ayah) || 1,
+    surahNumber: Math.max(1, Math.min(114, Number(surahNumber) || 2)),
+    ayah: Math.max(1, Number(ayah) || 1),
+    globalNumber: globalNumber ? Number(globalNumber) : null,
     position: Number(position) || 0,
     updatedAt: new Date().toISOString()
   };
@@ -686,12 +772,42 @@ export function getCurrentFaceId() {
 }
 
 export function setCurrentFaceId(faceId) {
+  const val = String(faceId || 'face-1');
+  const inferredSurah = inferSurahFromFaceId(val);
   try {
-    localStorage.setItem(LS_KEYS.CURRENT_FACE, String(faceId));
+    localStorage.setItem(LS_KEYS.CURRENT_FACE, val);
+    if (inferredSurah) localStorage.setItem(LS_KEYS.CURRENT_SURAH, String(inferredSurah));
   } catch {
     // ignore
   }
-  bgCloudSync(pushProfileToCloud({ currentFaceId: sanitizeId(faceId) || 'face-1' }));
+  const patch = { currentFaceId: sanitizeId(val) || 'face-1' };
+  if (inferredSurah) patch.currentSurah = inferredSurah;
+  bgCloudSync(pushProfileToCloud(patch));
+}
+
+export function getCurrentSurahNumber() {
+  try {
+    const raw = localStorage.getItem(LS_KEYS.CURRENT_SURAH);
+    if (raw) {
+      const n = Number(raw);
+      if (n >= 1 && n <= 114) return n;
+    }
+    const inferred = inferSurahFromFaceId(getCurrentFaceId());
+    return inferred || 2;
+  } catch {
+    return 2;
+  }
+}
+
+export function setCurrentSurahNumber(surahNumber) {
+  const num = Math.max(1, Math.min(114, Number(surahNumber) || 2));
+  try {
+    localStorage.setItem(LS_KEYS.CURRENT_SURAH, String(num));
+  } catch {
+    // ignore
+  }
+  bgCloudSync(pushProfileToCloud({ currentSurah: num }));
+  return num;
 }
 
 export function getOnboardingDone() {
@@ -749,15 +865,39 @@ export async function getDailyRoutine(dateKey = getTodayDateKey()) {
   };
 }
 
+const ROUTINE_ACTION_LABELS = {
+  fajrPrayer: 'أداء صلاة الفجر',
+  dhuhrPrayer: 'أداء صلاة الظهر',
+  asrPrayer: 'أداء صلاة العصر',
+  maghribPrayer: 'أداء صلاة المغرب',
+  ishaPrayer: 'أداء صلاة العشاء',
+  tilawahDone: 'إتمام ورد التلاوة',
+  tasmee3Done: 'إتمام ورد التسميع',
+  morningAdhkar: 'إتمام أذكار الصباح',
+  eveningAdhkar: 'إتمام أذكار المساء',
+  tadabburDone: 'تدوين تدبر آية'
+};
+
 export async function toggleRoutineItem(itemKey, dateKey = getTodayDateKey()) {
   if (!(itemKey in DEFAULT_DAILY_ROUTINE)) {
     throw new Error('عنصر الروتين غير صالح');
   }
   const current = await getDailyRoutine(dateKey);
-  current[itemKey] = !Boolean(current[itemKey]);
+  const nextVal = !Boolean(current[itemKey]);
+  current[itemKey] = nextVal;
   current.quranActions = (current.quranActions || 0) + 1;
   current.updatedAt = new Date().toISOString();
+  if (nextVal && ROUTINE_ACTION_LABELS[itemKey]) {
+    current.lastActionLabel = ROUTINE_ACTION_LABELS[itemKey];
+  }
   await idbPut('activity', current);
+  if (nextVal && dateKey === getTodayDateKey() && ROUTINE_ACTION_LABELS[itemKey]) {
+    await idbPut('meta', {
+      key: 'last_activity',
+      label: ROUTINE_ACTION_LABELS[itemKey],
+      timestamp: current.updatedAt
+    });
+  }
   bgCloudSync(pushDocToCloud('routine', dateKey, buildRoutineCloudPayload(current)));
   return current;
 }
@@ -807,18 +947,34 @@ export async function getLastActivityMeta() {
 
 /* ---------------- Faces & Tasmee3 Counter ---------------- */
 
-export async function ensureFacesInitialized(quranFaces) {
+export function buildStandardFaceId(surahNumber, faceNumber) {
+  const s = Number(surahNumber) || 2;
+  const f = Number(faceNumber) || 1;
+  return s === 2 ? `face-${f}` : `s${s}-f${f}`;
+}
+
+export async function ensureFacesInitialized(quranFaces, surahNumber = 2, surahShortName = '') {
+  const sNum = Math.max(1, Math.min(114, Number(surahNumber) || 2));
   const existing = await idbGetAll('faces');
   const map = new Map(existing.map((f) => [f.id, f]));
-  const promises = [];
+  const toWrite = [];
 
   for (const qf of quranFaces) {
-    const id = `face-${qf.faceNumber}`;
-    if (!map.has(id)) {
+    const fSurah = Number(qf.surahNumber) || sNum;
+    const id = buildStandardFaceId(fSurah, qf.faceNumber);
+    const existingRec = map.get(id);
+    if (!existingRec) {
+      const title =
+        fSurah === 2
+          ? `الوجه ${qf.faceNumber}`
+          : surahShortName
+          ? `${surahShortName} · الوجه ${qf.faceNumber}`
+          : `سورة ${fSurah} · الوجه ${qf.faceNumber}`;
       const record = {
         id,
+        surahNumber: fSurah,
         faceNumber: qf.faceNumber,
-        title: `الوجه ${qf.faceNumber}`,
+        title: title.slice(0, 120),
         mushafPage: qf.mushafPage,
         startAyah: qf.startAyah,
         endAyah: qf.endAyah,
@@ -830,25 +986,41 @@ export async function ensureFacesInitialized(quranFaces) {
         isCustom: false,
         updatedAt: null
       };
-      promises.push(idbPut('faces', record));
+      toWrite.push(record);
       map.set(id, record);
+    } else if (!existingRec.surahNumber) {
+      existingRec.surahNumber = fSurah;
+      toWrite.push(existingRec);
     }
   }
-  if (promises.length > 0) await Promise.all(promises);
-  return Array.from(map.values()).sort((a, b) => {
-    if (a.isCustom !== b.isCustom) return a.isCustom ? 1 : -1;
-    return (a.faceNumber || 0) - (b.faceNumber || 0);
-  });
+  if (toWrite.length > 0) await idbPutMany('faces', toWrite);
+
+  return Array.from(map.values())
+    .filter((f) => {
+      const fSurah = Number(f.surahNumber) || inferSurahFromFaceId(f.id) || 2;
+      return fSurah === sNum || (f.isCustom && fSurah === sNum);
+    })
+    .sort((a, b) => {
+      if (a.isCustom !== b.isCustom) return a.isCustom ? 1 : -1;
+      return (a.faceNumber || 0) - (b.faceNumber || 0);
+    });
 }
 
 export async function getFaceProgress(faceId) {
   return idbGet('faces', faceId);
 }
 
-export async function getAllFacesProgress() {
+export async function getAllFacesProgress(surahNumber = null) {
   const list = await idbGetAll('faces');
-  return list.sort((a, b) => {
+  const filtered =
+    surahNumber === null
+      ? list
+      : list.filter((f) => (Number(f.surahNumber) || inferSurahFromFaceId(f.id) || 2) === Number(surahNumber));
+  return filtered.sort((a, b) => {
     if (a.isCustom !== b.isCustom) return a.isCustom ? 1 : -1;
+    const sa = Number(a.surahNumber) || inferSurahFromFaceId(a.id) || 2;
+    const sb = Number(b.surahNumber) || inferSurahFromFaceId(b.id) || 2;
+    if (sa !== sb) return sa - sb;
     return (a.faceNumber || 0) - (b.faceNumber || 0);
   });
 }
@@ -859,6 +1031,7 @@ export async function recordTasmee3(faceId) {
 
   const now = new Date().toISOString();
   const prevCount = Number(face.count) || 0;
+  face.surahNumber = Number(face.surahNumber) || inferSurahFromFaceId(face.id) || 2;
   face.count = prevCount + 1;
   face.history = Array.isArray(face.history) ? face.history : [];
   face.logs = Array.isArray(face.logs) ? face.logs : [];
@@ -919,15 +1092,19 @@ export async function resetFaceTasmee3(faceId) {
   return face;
 }
 
-export async function createCustomFace({ title, mushafPage, startAyah, endAyah }) {
+export async function createCustomFace({ title, surahNumber = 2, mushafPage, startAyah, endAyah, maxAyah = 286 }) {
   const id = `custom-${Date.now()}`;
-  const start = Math.max(1, Math.min(286, Number(startAyah) || 1));
-  const end = Math.max(start, Math.min(286, Number(endAyah) || start));
+  const sNum = Math.max(1, Math.min(114, Number(surahNumber) || 2));
+  const upperAyah = Math.max(1, Math.min(286, Number(maxAyah) || 286));
+  const start = Math.max(1, Math.min(upperAyah, Number(startAyah) || 1));
+  const end = Math.max(start, Math.min(upperAyah, Number(endAyah) || start));
+  const page = Math.max(1, Math.min(604, Number(mushafPage) || 1));
   const record = {
     id,
-    faceNumber: Number(mushafPage) ? Math.max(0, Math.min(48, Number(mushafPage) - 1)) : 0,
+    surahNumber: sNum,
+    faceNumber: page,
     title: (title || '').trim().slice(0, 120) || `مقطع من الآية ${start} إلى ${end}`,
-    mushafPage: Number(mushafPage) || 2,
+    mushafPage: page,
     startAyah: start,
     endAyah: end,
     ayahCount: end - start + 1,
@@ -943,16 +1120,18 @@ export async function createCustomFace({ title, mushafPage, startAyah, endAyah }
   return record;
 }
 
-export async function updateFaceDetails(faceId, { title, startAyah, endAyah, mushafPage }) {
+export async function updateFaceDetails(faceId, { title, surahNumber, startAyah, endAyah, mushafPage, maxAyah = 286 }) {
   const face = await idbGet('faces', faceId);
   if (!face) throw new Error('الوجه غير موجود');
-  const start = Math.max(1, Math.min(286, Number(startAyah) || face.startAyah));
-  const end = Math.max(start, Math.min(286, Number(endAyah) || face.endAyah));
+  const upperAyah = Math.max(1, Math.min(286, Number(maxAyah) || 286));
+  const start = Math.max(1, Math.min(upperAyah, Number(startAyah) || face.startAyah));
+  const end = Math.max(start, Math.min(upperAyah, Number(endAyah) || face.endAyah));
   if (title && title.trim()) face.title = title.trim().slice(0, 120);
+  if (surahNumber) face.surahNumber = Math.max(1, Math.min(114, Number(surahNumber)));
   face.startAyah = start;
   face.endAyah = end;
   face.ayahCount = end - start + 1;
-  if (mushafPage) face.mushafPage = Number(mushafPage);
+  if (mushafPage) face.mushafPage = Math.max(1, Math.min(604, Number(mushafPage)));
   face.updatedAt = new Date().toISOString();
   await idbPut('faces', face);
   bgCloudSync(pushDocToCloud('faces', face.id, buildFaceCloudPayload(face)));
@@ -1107,8 +1286,15 @@ export async function getAllBookmarks() {
   return list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 }
 
-export async function toggleBookmark({ ayah, face, page }) {
-  const id = `ayah-${ayah}`;
+export function buildBookmarkId(surahNumber, ayah) {
+  const s = Number(surahNumber) || 2;
+  const a = Number(ayah) || 1;
+  return s === 2 ? `ayah-${a}` : `s${s}-a${a}`;
+}
+
+export async function toggleBookmark({ surahNumber = 2, ayah, globalNumber = null, face, page }) {
+  const sNum = Math.max(1, Math.min(114, Number(surahNumber) || 2));
+  const id = buildBookmarkId(sNum, ayah);
   const existing = await idbGet('bookmarks', id);
   if (existing) {
     await idbDelete('bookmarks', id);
@@ -1117,11 +1303,15 @@ export async function toggleBookmark({ ayah, face, page }) {
   }
   const record = {
     id,
-    ayah: Number(ayah),
-    face: Number(face),
-    page: Number(page),
+    surahNumber: sNum,
+    ayah: Math.max(1, Math.min(286, Number(ayah) || 1)),
+    face: Math.max(1, Math.min(604, Number(face) || 1)),
+    page: Math.max(1, Math.min(604, Number(page) || 1)),
     createdAt: new Date().toISOString()
   };
+  if (globalNumber >= 1 && globalNumber <= 6236) {
+    record.globalAyah = Number(globalNumber);
+  }
   await idbPut('bookmarks', record);
   bgCloudSync(pushDocToCloud('bookmarks', record.id, record));
   await logActivity({ quranDelta: 1, label: `علامة مرجعية عند الآية ${ayah}` });
@@ -1135,16 +1325,21 @@ export async function getAllNotes() {
   return list.sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
 }
 
-export async function saveNote({ id, title, content, ayahNumber, faceNumber }) {
+export async function saveNote({ id, title, content, surahNumber = null, ayahNumber, faceNumber }) {
   const now = new Date().toISOString();
   const noteId = id || `note-${Date.now()}`;
   const existing = id ? await idbGet('notes', id) : null;
+  const parsedSurah = surahNumber ? Math.max(1, Math.min(114, Number(surahNumber))) : null;
   const note = {
     id: noteId,
     title: (title || '').trim().slice(0, 160) || 'ملاحظة قرآنية',
     content: (content || '').trim().slice(0, 4000),
-    ayahNumber: ayahNumber ? Number(ayahNumber) : null,
-    faceNumber: faceNumber ? Number(faceNumber) : null,
+    surahNumber: parsedSurah,
+    ayahNumber: ayahNumber ? Math.max(1, Math.min(286, Number(ayahNumber))) : null,
+    faceNumber:
+      faceNumber !== '' && faceNumber !== null && faceNumber !== undefined
+        ? Math.max(0, Math.min(604, Number(faceNumber)))
+        : null,
     createdAt: existing?.createdAt || now,
     updatedAt: now
   };
@@ -1154,6 +1349,7 @@ export async function saveNote({ id, title, content, ayahNumber, faceNumber }) {
       id: sanitizeId(note.id),
       title: note.title,
       content: note.content,
+      surahNumber: note.surahNumber,
       ayahNumber: note.ayahNumber,
       faceNumber: note.faceNumber,
       createdAt: note.createdAt
@@ -1174,25 +1370,65 @@ export async function deleteNote(id) {
 
 /* ---------------- Aggregated Real User Stats ---------------- */
 
-export async function computeUserStats(quranData, adhkarData) {
-  const faces = await ensureFacesInitialized(quranData.faces);
+export async function computeUserStats(quranOrMeta, adhkarData, activeSurahBundle = null) {
+  const activeBundle = activeSurahBundle || (quranOrMeta?.faces ? quranOrMeta : null);
+  const activeSurahNum = activeBundle?.surah?.number || 2;
+  const activeSurahShort = activeBundle?.surah?.shortName || '';
+  const activeFacesInput = activeBundle?.faces || [];
+
+  const activeSurahFaces = activeFacesInput.length
+    ? await ensureFacesInitialized(activeFacesInput, activeSurahNum, activeSurahShort)
+    : [];
+
+  const allFaces = await getAllFacesProgress();
   const adhkarProgressMap = await getAllAdhkarProgress(adhkarData.categories);
   const activities = await getAllActivity();
   const lastActivity = await getLastActivityMeta();
   const todayRoutine = await getDailyRoutine(getTodayDateKey());
 
-  const standardFaces = faces.filter((f) => !f.isCustom);
-  const facesWorkedOn = faces.filter((f) => (f.count || 0) > 0).length;
+  // Active Surah progress
+  const standardFaces = activeSurahFaces.filter((f) => !f.isCustom);
+  const facesWorkedOn = activeSurahFaces.filter((f) => (f.count || 0) > 0).length;
   const facesCompleted = standardFaces.filter((f) => (f.count || 0) >= (f.target || TASMEE3_TARGET)).length;
-  const totalTasmee3 = faces.reduce((sum, f) => sum + (f.count || 0), 0);
-  const totalExtraTasmee3 = faces.reduce(
+  const totalSurahFaces = Math.max(1, activeFacesInput.length || standardFaces.length || 1);
+  const surahMemorizationPercent = Math.round((facesCompleted / totalSurahFaces) * 100);
+
+  // Quran-wide totals across all stored faces & pages
+  const allStandardFaces = allFaces.filter((f) => !f.isCustom);
+  const allWorkedFaces = allFaces.filter((f) => (f.count || 0) > 0);
+  const completedPagesSet = new Set();
+  const completedBySurah = new Map();
+
+  for (const f of allStandardFaces) {
+    if ((f.count || 0) >= (f.target || TASMEE3_TARGET)) {
+      if (f.mushafPage) completedPagesSet.add(Number(f.mushafPage));
+      const s = Number(f.surahNumber) || inferSurahFromFaceId(f.id) || 2;
+      completedBySurah.set(s, (completedBySurah.get(s) || 0) + 1);
+    }
+  }
+
+  let completedSurahsCount = 0;
+  if (quranOrMeta?.surahs && Array.isArray(quranOrMeta.surahs)) {
+    for (const sMeta of quranOrMeta.surahs) {
+      const doneFaces = completedBySurah.get(sMeta.number) || 0;
+      if (sMeta.pageCount > 0 && doneFaces >= sMeta.pageCount) {
+        completedSurahsCount += 1;
+      }
+    }
+  } else if (facesCompleted >= totalSurahFaces) {
+    completedSurahsCount = 1;
+  }
+
+  const totalTasmee3 = allFaces.reduce((sum, f) => sum + (f.count || 0), 0);
+  const totalExtraTasmee3 = allFaces.reduce(
     (sum, f) => sum + Math.max(0, (f.count || 0) - (f.target || TASMEE3_TARGET)),
     0
   );
-  const maxFaceCount = faces.reduce((max, f) => Math.max(max, f.count || 0), 0);
+  const maxFaceCount = allFaces.reduce((max, f) => Math.max(max, f.count || 0), 0);
   const maxFacePercent = Math.round((maxFaceCount / TASMEE3_TARGET) * 100);
-
-  const surahMemorizationPercent = Math.round((facesCompleted / quranData.faces.length) * 100);
+  const quranTotalPages = Number(quranOrMeta?.totalPages) || 604;
+  const quranPagesCompleted = completedPagesSet.size;
+  const quranMemorizationPercent = Math.round((quranPagesCompleted / quranTotalPages) * 100);
 
   let totalAdhkarTarget = 0;
   let totalAdhkarCompletedCount = 0;
@@ -1224,11 +1460,22 @@ export async function computeUserStats(quranData, adhkarData) {
       (a.adhkarTaps || 0) > 0 ||
       (a.quranActions || 0) > 0 ||
       a.fajrPrayer ||
+      a.dhuhrPrayer ||
+      a.asrPrayer ||
+      a.maghribPrayer ||
+      a.ishaPrayer ||
       a.tilawahDone ||
       a.tasmee3Done ||
       a.morningAdhkar ||
       a.eveningAdhkar ||
       a.tadabburDone
+  );
+
+  const PRAYER_KEYS = ['fajrPrayer', 'dhuhrPrayer', 'asrPrayer', 'maghribPrayer', 'ishaPrayer'];
+  const todayPrayersCompleted = PRAYER_KEYS.filter((k) => Boolean(todayRoutine?.[k])).length;
+  const totalPrayerChecks = activities.reduce(
+    (sum, a) => sum + PRAYER_KEYS.filter((k) => Boolean(a?.[k])).length,
+    0
   );
 
   let streakDays = 0;
@@ -1246,12 +1493,18 @@ export async function computeUserStats(quranData, adhkarData) {
   }
 
   return {
-    faces,
+    faces: activeSurahFaces,
+    allFaces,
     standardFaces,
+    allWorkedFaces,
     facesWorkedOn,
     facesCompleted,
-    totalStandardFaces: quranData.faces.length,
+    totalStandardFaces: totalSurahFaces,
     surahMemorizationPercent,
+    quranPagesCompleted,
+    quranTotalPages,
+    quranMemorizationPercent,
+    completedSurahsCount,
     totalTasmee3,
     totalExtraTasmee3,
     maxFaceCount,
@@ -1263,6 +1516,8 @@ export async function computeUserStats(quranData, adhkarData) {
     completedAdhkarCategories,
     activities,
     todayRoutine,
+    todayPrayersCompleted,
+    totalPrayerChecks,
     activeDaysCount: activeDays.length,
     streakDays,
     lastActivity
@@ -1274,13 +1529,14 @@ export async function computeUserStats(quranData, adhkarData) {
 export async function exportAllData() {
   const payload = {
     app: 'مقرأة ارتقِ',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     localStorage: {
       settings: getSettings(),
       lastRead: getLastRead(),
       lastAudio: getLastAudio(),
       currentFaceId: getCurrentFaceId(),
+      currentSurah: getCurrentSurahNumber(),
       onboardingDone: getOnboardingDone(),
       audioHidden: getAudioDockHidden()
     },
@@ -1313,6 +1569,9 @@ export async function importAllData(data) {
     }
     if (data.localStorage.currentFaceId) {
       localStorage.setItem(LS_KEYS.CURRENT_FACE, String(data.localStorage.currentFaceId));
+    }
+    if (data.localStorage.currentSurah) {
+      localStorage.setItem(LS_KEYS.CURRENT_SURAH, String(data.localStorage.currentSurah));
     }
     if (typeof data.localStorage.onboardingDone === 'boolean') {
       localStorage.setItem(LS_KEYS.ONBOARDING_DONE, data.localStorage.onboardingDone ? '1' : '0');
@@ -1378,10 +1637,11 @@ export async function resetAllAppData() {
     }
     await pushProfileToCloud({
       currentFaceId: 'face-1',
+      currentSurah: 2,
       onboardingDone: false,
       settings: { ...DEFAULT_SETTINGS },
-      lastRead: { ayah: 1, face: 1, page: 2, updatedAt: null },
-      lastAudio: { ayah: 1, position: 0, updatedAt: null }
+      lastRead: { surahNumber: 2, ayah: 1, face: 1, page: 2, updatedAt: null },
+      lastAudio: { surahNumber: 2, ayah: 1, position: 0, updatedAt: null }
     });
   }
 
@@ -1393,6 +1653,7 @@ export async function resetAllAppData() {
   localStorage.removeItem(LS_KEYS.LAST_READ);
   localStorage.removeItem(LS_KEYS.LAST_AUDIO);
   localStorage.removeItem(LS_KEYS.CURRENT_FACE);
+  localStorage.removeItem(LS_KEYS.CURRENT_SURAH);
   localStorage.removeItem(LS_KEYS.ONBOARDING_DONE);
   localStorage.removeItem(LS_KEYS.AUDIO_HIDDEN);
   localStorage.removeItem('artaqi_sidebar_collapsed');

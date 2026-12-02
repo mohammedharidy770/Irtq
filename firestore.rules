@@ -39,7 +39,7 @@ service cloud.firestore {
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'displayName', 'email', 'photoUrl', 'currentFaceId',
+          'uid', 'displayName', 'email', 'photoUrl', 'currentFaceId', 'currentSurah',
           'onboardingDone', 'settings', 'lastRead', 'lastAudio',
           'createdAt', 'updatedAt'
         ])
@@ -48,6 +48,7 @@ service cloud.firestore {
         && (!('email' in data) || (data.email is string && data.email.size() <= 160))
         && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
         && (!('currentFaceId' in data) || (isValidId(data.currentFaceId) && data.currentFaceId.size() <= 64))
+        && (!('currentSurah' in data) || (data.currentSurah is number && data.currentSurah >= 1 && data.currentSurah <= 114))
         && (!('onboardingDone' in data) || data.onboardingDone is bool)
         && (!('settings' in data) || data.settings is map)
         && (!('lastRead' in data) || data.lastRead is map)
@@ -59,20 +60,23 @@ service cloud.firestore {
     function isValidFaceProgress(data, userId, faceId) {
       return data.keys().hasAll(['userId', 'id', 'title', 'count', 'target', 'updatedAt'])
         && data.keys().hasOnly([
-          'userId', 'id', 'faceNumber', 'title', 'mushafPage',
-          'startAyah', 'endAyah', 'ayahCount', 'target', 'count',
-          'isCustom', 'history', 'logs', 'updatedAt'
+          'userId', 'id', 'surahNumber', 'faceNumber', 'title', 'mushafPage',
+          'startAyah', 'endAyah', 'ayahCount', 'globalStart', 'globalEnd',
+          'target', 'count', 'isCustom', 'history', 'logs', 'updatedAt'
         ])
         && data.userId is string && data.userId == userId
         && data.id is string && data.id == faceId && data.id.size() <= 64
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.count is number && data.count >= 0 && data.count <= 100000
         && data.target is number && data.target >= 1 && data.target <= 500
-        && (!('faceNumber' in data) || (data.faceNumber is number && data.faceNumber >= 0 && data.faceNumber <= 48))
+        && (!('surahNumber' in data) || data.surahNumber == null || (data.surahNumber is number && data.surahNumber >= 0 && data.surahNumber <= 114))
+        && (!('faceNumber' in data) || (data.faceNumber is number && data.faceNumber >= 0 && data.faceNumber <= 604))
         && (!('mushafPage' in data) || (data.mushafPage is number && data.mushafPage >= 1 && data.mushafPage <= 604))
         && (!('startAyah' in data) || (data.startAyah is number && data.startAyah >= 1 && data.startAyah <= 286))
         && (!('endAyah' in data) || (data.endAyah is number && data.endAyah >= 1 && data.endAyah <= 286))
         && (!('ayahCount' in data) || (data.ayahCount is number && data.ayahCount >= 1 && data.ayahCount <= 286))
+        && (!('globalStart' in data) || data.globalStart == null || (data.globalStart is number && data.globalStart >= 1 && data.globalStart <= 6236))
+        && (!('globalEnd' in data) || data.globalEnd == null || (data.globalEnd is number && data.globalEnd >= 1 && data.globalEnd <= 6236))
         && (!('isCustom' in data) || data.isCustom is bool)
         && (!('history' in data) || (data.history is list && data.history.size() <= 500))
         && (!('logs' in data) || (data.logs is list && data.logs.size() <= 200))
@@ -106,11 +110,13 @@ service cloud.firestore {
 
     function isValidBookmarkItem(data, userId, bookmarkId) {
       return data.keys().hasAll(['userId', 'id', 'ayah', 'face', 'page', 'updatedAt'])
-        && data.keys().hasOnly(['userId', 'id', 'ayah', 'face', 'page', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'id', 'surahNumber', 'ayah', 'globalAyah', 'face', 'page', 'createdAt', 'updatedAt'])
         && data.userId is string && data.userId == userId
         && data.id is string && data.id == bookmarkId && data.id.size() <= 64
+        && (!('surahNumber' in data) || (data.surahNumber is number && data.surahNumber >= 1 && data.surahNumber <= 114))
         && data.ayah is number && data.ayah >= 1 && data.ayah <= 286
-        && data.face is number && data.face >= 1 && data.face <= 48
+        && (!('globalAyah' in data) || (data.globalAyah is number && data.globalAyah >= 1 && data.globalAyah <= 6236))
+        && data.face is number && data.face >= 1 && data.face <= 604
         && data.page is number && data.page >= 1 && data.page <= 604
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
         && data.updatedAt is timestamp;
@@ -118,13 +124,14 @@ service cloud.firestore {
 
     function isValidUserNote(data, userId, noteId) {
       return data.keys().hasAll(['userId', 'id', 'title', 'content', 'updatedAt'])
-        && data.keys().hasOnly(['userId', 'id', 'title', 'content', 'ayahNumber', 'faceNumber', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'id', 'title', 'content', 'surahNumber', 'ayahNumber', 'faceNumber', 'createdAt', 'updatedAt'])
         && data.userId is string && data.userId == userId
         && data.id is string && data.id == noteId && data.id.size() <= 64
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && (!('surahNumber' in data) || data.surahNumber == null || (data.surahNumber is number && data.surahNumber >= 1 && data.surahNumber <= 114))
         && (!('ayahNumber' in data) || data.ayahNumber == null || (data.ayahNumber is number && data.ayahNumber >= 1 && data.ayahNumber <= 286))
-        && (!('faceNumber' in data) || data.faceNumber == null || (data.faceNumber is number && data.faceNumber >= 0 && data.faceNumber <= 48))
+        && (!('faceNumber' in data) || data.faceNumber == null || (data.faceNumber is number && data.faceNumber >= 0 && data.faceNumber <= 604))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
         && data.updatedAt is timestamp;
     }
@@ -132,13 +139,17 @@ service cloud.firestore {
     function isValidDailyRoutine(data, userId, dateKey) {
       return data.keys().hasAll(['userId', 'date', 'updatedAt'])
         && data.keys().hasOnly([
-          'userId', 'date', 'fajrPrayer', 'tilawahDone', 'tasmee3Done',
-          'morningAdhkar', 'eveningAdhkar', 'tadabburDone',
+          'userId', 'date', 'fajrPrayer', 'dhuhrPrayer', 'asrPrayer', 'maghribPrayer', 'ishaPrayer',
+          'tilawahDone', 'tasmee3Done', 'morningAdhkar', 'eveningAdhkar', 'tadabburDone',
           'tasmee3Count', 'adhkarTaps', 'quranActions', 'lastActionLabel', 'updatedAt'
         ])
         && data.userId is string && data.userId == userId
         && data.date is string && data.date == dateKey && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && (!('fajrPrayer' in data) || data.fajrPrayer is bool)
+        && (!('dhuhrPrayer' in data) || data.dhuhrPrayer is bool)
+        && (!('asrPrayer' in data) || data.asrPrayer is bool)
+        && (!('maghribPrayer' in data) || data.maghribPrayer is bool)
+        && (!('ishaPrayer' in data) || data.ishaPrayer is bool)
         && (!('tilawahDone' in data) || data.tilawahDone is bool)
         && (!('tasmee3Done' in data) || data.tasmee3Done is bool)
         && (!('morningAdhkar' in data) || data.morningAdhkar is bool)
@@ -164,7 +175,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'email', 'photoUrl', 'currentFaceId',
+          'displayName', 'email', 'photoUrl', 'currentFaceId', 'currentSurah',
           'onboardingDone', 'settings', 'lastRead', 'lastAudio', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
@@ -181,8 +192,8 @@ service cloud.firestore {
           && incoming().id == existing().id
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'faceNumber', 'title', 'mushafPage', 'startAyah', 'endAyah',
-            'ayahCount', 'target', 'count', 'isCustom', 'history', 'logs', 'updatedAt'
+            'surahNumber', 'faceNumber', 'title', 'mushafPage', 'startAyah', 'endAyah',
+            'ayahCount', 'globalStart', 'globalEnd', 'target', 'count', 'isCustom', 'history', 'logs', 'updatedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(faceId) && isVerifiedOwner(userId);
       }
@@ -228,7 +239,7 @@ service cloud.firestore {
           && incoming().userId == existing().userId
           && incoming().id == existing().id
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['ayah', 'face', 'page', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['surahNumber', 'ayah', 'globalAyah', 'face', 'page', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(bookmarkId) && isVerifiedOwner(userId);
       }
 
@@ -243,7 +254,7 @@ service cloud.firestore {
           && incoming().userId == existing().userId
           && incoming().id == existing().id
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'ayahNumber', 'faceNumber', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'surahNumber', 'ayahNumber', 'faceNumber', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId);
       }
 
@@ -259,7 +270,8 @@ service cloud.firestore {
           && incoming().date == existing().date
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'fajrPrayer', 'tilawahDone', 'tasmee3Done', 'morningAdhkar',
+            'fajrPrayer', 'dhuhrPrayer', 'asrPrayer', 'maghribPrayer', 'ishaPrayer',
+            'tilawahDone', 'tasmee3Done', 'morningAdhkar',
             'eveningAdhkar', 'tadabburDone', 'tasmee3Count', 'adhkarTaps',
             'quranActions', 'lastActionLabel', 'updatedAt'
           ]);

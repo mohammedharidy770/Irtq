@@ -1,11 +1,18 @@
 /**
- * data.js — بيانات سورة البقرة والتفسير والأذكار والألقاب والشارات وجدول التسميع الرسمي
+ * data.js — بيانات القرآن الكريم (١١٤ سورة · ٦٠٤ صفحات · ٣٠ جزءًا) والتفسير والأذكار والألقاب والشارات
  * مقرأة ارتقِ
  */
 
 let quranCache = null;
 let tafsirCache = null;
 let adhkarCache = null;
+let quranMetaCache = null;
+let quranIndexCache = null;
+let quranMetaPromise = null;
+let quranIndexPromise = null;
+let adhkarPromise = null;
+const surahBundleCache = new Map();
+const surahBundleInFlight = new Map();
 
 export const TASMEE3_TARGET = 33;
 
@@ -26,8 +33,11 @@ export const AUDIO_PROVIDERS = {
   everyayah: {
     id: 'everyayah',
     name: 'EveryAyah — الشيخ محمود خليل الحصري (128kbps)',
-    buildUrl: (ayah) =>
-      `https://everyayah.com/data/Husary_128kbps/002${String(ayah.number).padStart(3, '0')}.mp3`
+    buildUrl: (ayah) => {
+      const s = String(ayah.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah.numberInSurah || ayah.number).padStart(3, '0');
+      return `https://everyayah.com/data/Husary_128kbps/${s}${a}.mp3`;
+    }
   },
   custom: {
     id: 'custom',
@@ -37,7 +47,9 @@ export const AUDIO_PROVIDERS = {
       if (!base) {
         return ayah.audio || `https://cdn.islamic.network/quran/audio/128/ar.husary/${ayah.globalNumber}.mp3`;
       }
-      return `${base}/002${String(ayah.number).padStart(3, '0')}.mp3`;
+      const s = String(ayah.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah.numberInSurah || ayah.number).padStart(3, '0');
+      return `${base}/${s}${a}.mp3`;
     }
   }
 };
@@ -90,10 +102,11 @@ export const VERIFIED_VOCABULARY = {
   286: [{ word: 'وُسْعَهَا', meaning: 'طاقتها وقدرتها.' }, { word: 'إِصْرًا', meaning: 'عهدًا ثقيلًا وتكليفًا شاقًا.' }]
 };
 
-// متشابهات سورة البقرة الموثقة (بنص الرسم العثماني الصحيح)
+// متشابهات قرآنية موثقة (بنص الرسم العثماني الصحيح)
 export const BAQARAH_MUTASHABIHAT = [
   {
     id: 'mut-5',
+    surahNumber: 2,
     ayahNumbers: [5],
     title: 'أُولَٰئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ',
     firstRef: 'البقرة: ٥',
@@ -104,6 +117,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-35',
+    surahNumber: 2,
     ayahNumbers: [35],
     title: 'سكنى آدم عليه السلام الجنة',
     firstRef: 'البقرة: ٣٥',
@@ -114,6 +128,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-47-122',
+    surahNumber: 2,
     ayahNumbers: [47, 122],
     title: 'يَا بَنِي إِسْرَائِيلَ اذْكُرُوا نِعْمَتِيَ',
     firstRef: 'البقرة: ٤٧ (الوجه ٦)',
@@ -124,6 +139,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-48-123',
+    surahNumber: 2,
     ayahNumbers: [48, 123],
     title: 'وَاتَّقُوا يَوْمًا لَّا تَجْزِي نَفْسٌ عَن نَّفْسٍ شَيْئًا',
     firstRef: 'البقرة: ٤٨ (الوجه ٦)',
@@ -134,16 +150,18 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-58',
+    surahNumber: 2,
     ayahNumbers: [58],
     title: 'دخول القرية وقول حطة',
     firstRef: 'البقرة: ٥٨',
     firstText: 'وَإِذْ قُلْنَا ٱدْخُلُوا۟ هَٰذِهِ ٱلْقَرْيَةَ فَكُلُوا۟ مِنْهَا حَيْثُ شِئْتُمْ رَغَدًۭا وَٱدْخُلُوا۟ ٱلْبَابَ سُجَّدًۭا وَقُولُوا۟ حِطَّةٌۭ نَّغْفِرْ لَكُمْ خَطَٰيَٰكُمْ ۚ وَسَنَزِيدُ ٱلْمُحْسِنِينَ',
     secondRef: 'الأعراف: ١٦١',
     secondText: 'وَإِذْ قِيلَ لَهُمُ ٱسْكُنُوا۟ هَٰذِهِ ٱلْقَرْيَةَ وَكُلُوا۟ مِنْهَا حَيْثُ شِئْتُمْ وَقُولُوا۟ حِطَّةٌۭ وَٱدْخُلُوا۟ ٱلْبَابَ سُجَّدًۭا نَّغْفِرْ لَكُمْ خَطِيٓـَٰٔتِكُمْ ۚ سَنَزِيدُ ٱلْمُحْسِنِينَ',
-    difference: 'في البقرة: «قُلْنَا ٱدْخُلُوا۟»، «فَكُلُوا۟»، «رَغَدًۭا»، وقُدّم دخول الباب على قول حطة، و«خَطَٰيَٰكُمْ ۚ وَسَنَزِيدُ». وفي الأعراف: «قِيلَ لَهُمُ ٱسْكُنُوا۟»، «وَكُلُوا۟»، بدون «رغدًا»، وقُدّم قول حطة، و«خَطِيٓـَٰٔتِكُمْ ۚ سَنَزِيدُ».'
+    difference: 'في البقرة: «قُلْنَا ٱدْخُلُوا۟»، «فَكُلُوا۟»، «رَغَدًۭا»، وقُدّم دخول الباب على قول حطة، و«خَطَٰيَٰكُمْ ۚ وَسَنَزِيدُ». وفي الأعراف: «قِيلَ لَهُمُ ٱسْكُنُوا۟»، «وَكُلُوا۟»، بدون «رَغَدًا»، وقُدّم قول حطة، و«خَطِيٓـَٰٔتِكُمْ ۚ سَنَزِيدُ».'
   },
   {
     id: 'mut-60',
+    surahNumber: 2,
     ayahNumbers: [60],
     title: 'استسقاء موسى عليه السلام لقومه',
     firstRef: 'البقرة: ٦٠',
@@ -154,6 +172,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-126',
+    surahNumber: 2,
     ayahNumbers: [126],
     title: 'دعاء إبراهيم عليه السلام للبلد الحرام',
     firstRef: 'البقرة: ١٢٦',
@@ -164,6 +183,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-134-141',
+    surahNumber: 2,
     ayahNumbers: [134, 141],
     title: 'تِلْكَ أُمَّةٌ قَدْ خَلَتْ',
     firstRef: 'البقرة: ١٣٤ (الوجه ١٩)',
@@ -174,6 +194,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-136',
+    surahNumber: 2,
     ayahNumbers: [136],
     title: 'الإيمان بما أُنزل إلينا وما أُنزل إلى الأنبياء',
     firstRef: 'البقرة: ١٣٦',
@@ -184,6 +205,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-173',
+    surahNumber: 2,
     ayahNumbers: [173],
     title: 'إِنَّمَا حَرَّمَ عَلَيْكُمُ الْمَيْتَةَ وَالدَّمَ',
     firstRef: 'البقرة: ١٧٣',
@@ -194,6 +216,7 @@ export const BAQARAH_MUTASHABIHAT = [
   },
   {
     id: 'mut-193',
+    surahNumber: 2,
     ayahNumbers: [193],
     title: 'وَقَاتِلُوهُمْ حَتَّىٰ لَا تَكُونَ فِتْنَةٌ',
     firstRef: 'البقرة: ١٩٣',
@@ -204,19 +227,164 @@ export const BAQARAH_MUTASHABIHAT = [
   }
 ];
 
+export function getVocabularyForAyah(surahNumber, ayahNumber) {
+  if (Number(surahNumber) !== 2) return [];
+  return VERIFIED_VOCABULARY[Number(ayahNumber)] || [];
+}
+
+export function getSurahMutashabihat(surahNumber, ayahNumber = null) {
+  if (Number(surahNumber) !== 2) return [];
+  if (!ayahNumber) return BAQARAH_MUTASHABIHAT;
+  const matching = BAQARAH_MUTASHABIHAT.filter((m) => m.ayahNumbers.includes(Number(ayahNumber)));
+  return matching.length ? matching : BAQARAH_MUTASHABIHAT;
+}
+
+export async function loadQuranMeta() {
+  if (quranMetaCache) return quranMetaCache;
+  if (!quranMetaPromise) {
+    quranMetaPromise = fetch('/data/quran-meta.json')
+      .then((response) => {
+        if (!response.ok) throw new Error('تعذر تحميل فهرس القرآن الكريم');
+        return response.json();
+      })
+      .then((data) => {
+        quranMetaCache = data;
+        return data;
+      })
+      .finally(() => {
+        quranMetaPromise = null;
+      });
+  }
+  return quranMetaPromise;
+}
+
+export async function loadSurahBundle(surahNumber = 2) {
+  const num = Math.max(1, Math.min(114, Number(surahNumber) || 2));
+  if (surahBundleCache.has(num)) return surahBundleCache.get(num);
+  if (surahBundleInFlight.has(num)) return surahBundleInFlight.get(num);
+
+  const p = fetch(`/data/surahs/${num}.json`)
+    .then((response) => {
+      if (!response.ok) throw new Error(`تعذر تحميل بيانات السورة رقم ${num}`);
+      return response.json();
+    })
+    .then((bundle) => {
+      surahBundleCache.set(num, bundle);
+      return bundle;
+    })
+    .finally(() => {
+      surahBundleInFlight.delete(num);
+    });
+
+  surahBundleInFlight.set(num, p);
+  return p;
+}
+
+export function prefetchMushafNeighbors(pageNumber) {
+  const run = async () => {
+    try {
+      const meta = await loadQuranMeta();
+      const targets = [pageNumber + 1, pageNumber - 1].filter((p) => p >= 1 && p <= 604);
+      const surahsToWarm = new Set();
+      for (const p of targets) {
+        const info = meta.pages[p - 1];
+        if (!info) continue;
+        const ids = Array.isArray(info.surahs) ? info.surahs : [info.startSurah || 1];
+        for (const id of ids) {
+          if (!surahBundleCache.has(id)) surahsToWarm.add(id);
+        }
+      }
+      for (const id of surahsToWarm) {
+        loadSurahBundle(id).catch(() => null);
+      }
+    } catch {
+      // ignore prefetch errors
+    }
+  };
+  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+    window.requestIdleCallback(() => {
+      run();
+    }, { timeout: 1200 });
+  } else {
+    setTimeout(run, 250);
+  }
+}
+
+export async function loadMushafPageData(pageNumber = 2) {
+  const pageNum = Math.max(1, Math.min(604, Number(pageNumber) || 1));
+  const meta = await loadQuranMeta();
+  const pageInfo = meta.pages[pageNum - 1] || meta.pages[0];
+  const juzInfo = meta.juz[(pageInfo.juz || 1) - 1] || meta.juz[0];
+  const surahIds = Array.isArray(pageInfo.surahs) ? pageInfo.surahs : [pageInfo.startSurah || 1];
+  const bundles = await Promise.all(surahIds.map((id) => loadSurahBundle(id)));
+
+  const sections = [];
+  const allAyahs = [];
+
+  for (const bundle of bundles) {
+    const pageAyahs = bundle.ayahs.filter((a) => a.page === pageNum);
+    if (!pageAyahs.length) continue;
+    const startsAtAyah1 = pageAyahs[0].number === 1;
+    const faceObj = bundle.faces.find((f) => f.mushafPage === pageNum);
+    sections.push({
+      surah: bundle.surah,
+      ayahs: pageAyahs,
+      startsOnPage: startsAtAyah1,
+      showBismillah: startsAtAyah1 && Boolean(bundle.surah.hasBismillah),
+      faceNumber: faceObj?.faceNumber || pageAyahs[0].face || 1
+    });
+    allAyahs.push(...pageAyahs);
+  }
+
+  return {
+    page: pageNum,
+    juz: pageInfo.juz,
+    juzName: juzInfo?.name || `الجزء ${toArabicDigits(pageInfo.juz)}`,
+    pageInfo,
+    surahsOnPage: bundles.map((b) => b.surah),
+    sections,
+    ayahs: allAyahs
+  };
+}
+
+export async function loadQuranSearchIndex() {
+  if (quranIndexCache) return quranIndexCache;
+  if (!quranIndexPromise) {
+    quranIndexPromise = fetch('/data/quran-index.json')
+      .then((response) => {
+        if (!response.ok) throw new Error('تعذر تحميل فهرس البحث القرآني');
+        return response.json();
+      })
+      .then((data) => {
+        quranIndexCache = data;
+        return data;
+      })
+      .finally(() => {
+        quranIndexPromise = null;
+      });
+  }
+  return quranIndexPromise;
+}
+
 export async function loadQuranData() {
   if (quranCache) return quranCache;
-  const response = await fetch('./data/quran.json');
-  if (!response.ok) {
-    throw new Error('تعذر تحميل بيانات سورة البقرة');
+  try {
+    const response = await fetch('/data/quran.json');
+    if (response.ok) {
+      quranCache = await response.json();
+      return quranCache;
+    }
+  } catch {
+    // fallback to surah 2 bundle
   }
-  quranCache = await response.json();
+  const bundle = await loadSurahBundle(2);
+  quranCache = { surah: bundle.surah, faces: bundle.faces, ayahs: bundle.ayahs };
   return quranCache;
 }
 
 export async function loadTafsirData() {
   if (tafsirCache) return tafsirCache;
-  const response = await fetch('./data/tafsir.json');
+  const response = await fetch('/data/tafsir.json');
   if (!response.ok) {
     throw new Error('تعذر تحميل بيانات التفسير');
   }
@@ -226,12 +394,21 @@ export async function loadTafsirData() {
 
 export async function loadAdhkarData() {
   if (adhkarCache) return adhkarCache;
-  const response = await fetch('./data/adhkar.json');
-  if (!response.ok) {
-    throw new Error('تعذر تحميل بيانات الأذكار');
+  if (!adhkarPromise) {
+    adhkarPromise = fetch('/data/adhkar.json')
+      .then((response) => {
+        if (!response.ok) throw new Error('تعذر تحميل بيانات الأذكار');
+        return response.json();
+      })
+      .then((data) => {
+        adhkarCache = data;
+        return data;
+      })
+      .finally(() => {
+        adhkarPromise = null;
+      });
   }
-  adhkarCache = await response.json();
-  return adhkarCache;
+  return adhkarPromise;
 }
 
 export function getTasmee3Rank(count) {
@@ -313,14 +490,17 @@ export function getNextOfficialTasmee3Session(referenceDate = new Date()) {
 }
 
 /**
- * تقييم الشارات الحقيقية بناءً على إحصائيات المستخدم الفعلية
+ * تقييم الشارات الحقيقية بناءً على إحصائيات المستخدم الفعلية في القرآن والأذكار
  */
 export function evaluateBadges(stats) {
+  const quranPagesDone = stats.quranPagesCompleted ?? stats.allStandardCompleted ?? 0;
+  const completedSurahs = stats.completedSurahsCount || 0;
+
   const definitions = [
     {
       id: 'first_tasmee3',
       title: 'أول تسميع',
-      description: 'تسجيل أول تسميع لوجه من سورة البقرة',
+      description: 'تسجيل أول تسميع لوجه من القرآن الكريم',
       target: 1,
       current: stats.totalTasmee3,
       unlocked: stats.totalTasmee3 >= 1,
@@ -338,10 +518,10 @@ export function evaluateBadges(stats) {
     {
       id: 'face_33',
       title: '٣٣ تسميعًا',
-      description: 'إتمام هدف ٣٣ مرة لوجه كامل من سورة البقرة',
+      description: 'إتمام هدف ٣٣ مرة لوجه كامل من المصحف الشريف',
       target: 1,
-      current: stats.facesCompleted,
-      unlocked: stats.facesCompleted >= 1,
+      current: quranPagesDone,
+      unlocked: quranPagesDone >= 1,
       icon: 'award'
     },
     {
@@ -356,11 +536,29 @@ export function evaluateBadges(stats) {
     {
       id: 'hundred_tasmee3',
       title: '١٠٠ تسميع',
-      description: 'بلوغ ١٠٠ تسميع إجمالي في جميع الأوجه',
+      description: 'بلوغ ١٠٠ تسميع إجمالي في جميع الأوجه والسور',
       target: 100,
       current: stats.totalTasmee3,
       unlocked: stats.totalTasmee3 >= 100,
       icon: 'crown'
+    },
+    {
+      id: 'quran_pages_10',
+      title: 'عشر صفحات متقنة',
+      description: 'إتمام هدف ٣٣ مرة لعشر صفحات من المصحف الشريف',
+      target: 10,
+      current: quranPagesDone,
+      unlocked: quranPagesDone >= 10,
+      icon: 'book'
+    },
+    {
+      id: 'surah_complete',
+      title: 'إتمام سورة كاملة',
+      description: 'إتمام جميع أوجه سورة كاملة من القرآن الكريم بتسميع ٣٣ مرة',
+      target: 1,
+      current: completedSurahs,
+      unlocked: completedSurahs >= 1,
+      icon: 'trophy'
     },
     {
       id: 'adhkar_sabah',

@@ -69,6 +69,32 @@ html.dark {
   --success-soft: rgba(43, 224, 146, 0.18);
 }
 
+html.sepia {
+  color-scheme: light;
+  /* Warm Ottoman Mushaf Parchment (Sepia) Theme */
+  --bg-primary: #F5ECD8;
+  --bg-secondary: #EADCC0;
+  --bg-card: #FBF4E4;
+  --bg-elevated: #FFF9EE;
+  --green-primary: #146B48;
+  --green-light: #1F8E61;
+  --green-soft: rgba(20, 107, 72, 0.11);
+  --gold: #B67A1E;
+  --gold-soft: rgba(182, 122, 30, 0.15);
+  --text-primary: #2B1F11;
+  --text-secondary: #68553D;
+  --border-color: #DECAA5;
+  --shadow-sm: 0 3px 12px rgba(59, 41, 18, 0.06);
+  --shadow-md: 0 12px 30px rgba(59, 41, 18, 0.1);
+  --shadow-lg: 0 20px 46px rgba(59, 41, 18, 0.15);
+  --backdrop-blur: rgba(245, 236, 216, 0.94);
+  --danger: #B83A3A;
+  --danger-soft: rgba(184, 58, 58, 0.12);
+  --success: #146B48;
+  --success-soft: rgba(20, 107, 72, 0.12);
+  scrollbar-color: var(--gold) var(--bg-secondary);
+}
+
 /* Base Reset */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -109,6 +135,11 @@ html.dark {
 
 html.dark ::-webkit-scrollbar-thumb {
   background: rgba(245, 196, 67, 0.36);
+  background-clip: padding-box;
+}
+
+html.sepia ::-webkit-scrollbar-thumb {
+  background: rgba(182, 122, 30, 0.45);
   background-clip: padding-box;
 }
 
@@ -327,9 +358,9 @@ a {
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border-color);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   align-items: center;
-  padding: 0 6px;
+  padding: 0 4px;
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
@@ -358,7 +389,8 @@ a {
   font-weight: 700;
 }
 
-html.dark .bottom-nav-item.active {
+html.dark .bottom-nav-item.active,
+html.sepia .bottom-nav-item.active {
   color: var(--gold);
 }
 
@@ -383,9 +415,7 @@ html.dark .bottom-nav-item.active {
     display: flex;
     align-items: flex-start;
     flex: 1;
-    max-width: 1440px;
     width: 100%;
-    margin: 0 auto;
   }
 
   .desktop-sidebar {
@@ -494,6 +524,9 @@ html.dark .bottom-nav-item.active {
   .sidebar-nav-item {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
+    text-align: right;
+    width: 100%;
     gap: 12px;
     padding: 11px 14px;
     border-radius: 13px;
@@ -1400,6 +1433,12 @@ html.dark .mushaf-face-section {
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(245, 196, 67, 0.1);
 }
 
+html.sepia .mushaf-face-section {
+  background: linear-gradient(180deg, #FBF2DE 0%, #EFE1C3 100%);
+  border-color: rgba(182, 122, 30, 0.38);
+  box-shadow: 0 18px 42px rgba(68, 46, 18, 0.1), inset 0 0 0 1px rgba(182, 122, 30, 0.16);
+}
+
 @media (min-width: 768px) {
   .mushaf-face-section {
     padding: 28px 44px 24px;
@@ -1436,6 +1475,12 @@ html.dark .mushaf-ornate-plate {
   background: rgba(245, 196, 67, 0.09);
   border-color: rgba(245, 196, 67, 0.36);
   color: #F4E9CC;
+}
+
+html.sepia .mushaf-ornate-plate {
+  background: rgba(182, 122, 30, 0.12);
+  border-color: rgba(182, 122, 30, 0.42);
+  color: #5E3F12;
 }
 
 .mushaf-topbar-left {
@@ -1483,6 +1528,10 @@ html.dark .mushaf-bismillah {
   color: var(--gold);
 }
 
+html.sepia .mushaf-bismillah {
+  color: #7D5211;
+}
+
 .mushaf-ayahs-flow {
   font-family: var(--font-quran);
   font-size: var(--quran-font-size);
@@ -1495,6 +1544,10 @@ html.dark .mushaf-bismillah {
 
 html.dark .mushaf-ayahs-flow {
   color: #F5F0E1;
+}
+
+html.sepia .mushaf-ayahs-flow {
+  color: #2A1D0E;
 }
 
 .ayah-span {
@@ -2017,6 +2070,23 @@ body.calm-reading .audio-player-dock:hover {
   .modal-sheet {
     border-radius: 24px;
   }
+}
+
+@media (max-width: 639px) {
+  .modal-sheet::before {
+    content: "";
+    display: block;
+    width: 44px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-color);
+    margin: 9px auto 2px;
+    flex-shrink: 0;
+  }
+}
+
+.modal-sheet.is-dragging {
+  transition: none !important;
 }
 
 .modal-header {
@@ -3024,5 +3094,637 @@ html, body {
   .bottom-nav {
     height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* ==========================================================================
+   Full-Quran Navigation: Surah Banners, 114-Surah & 30-Juz Index, Home Switcher
+   ========================================================================== */
+.mushaf-surah-banner {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  margin: 14px auto 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(20, 126, 84, 0.2), rgba(212, 158, 50, 0.14));
+  border: 1.5px solid var(--gold);
+  box-shadow: var(--shadow-sm);
+}
+
+.mushaf-surah-banner-title {
+  font-family: var(--font-quran);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1.3;
+}
+
+.mushaf-surah-banner-meta {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.surah-index-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.surah-index-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.surah-index-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  text-align: right;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.surah-index-card:hover {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  transform: translateY(-1px);
+}
+
+.surah-index-card.is-active {
+  border-color: var(--green-light);
+  background: var(--green-soft);
+}
+
+.surah-index-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(212, 158, 50, 0.14);
+  border: 1px solid rgba(212, 158, 50, 0.45);
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.juz-index-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.juz-index-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  text-align: right;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.juz-index-card:hover {
+  border-color: var(--green-light);
+  background: var(--green-soft);
+}
+
+.home-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.home-map-tabs {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .surah-index-grid,
+  .juz-index-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mushaf-surah-banner-title {
+    font-size: 1.32rem;
+  }
+}
+
+/* ==========================================================================
+   Performance & High-Craft Animations (Compositor-Only)
+   ========================================================================== */
+.top-nav-progress {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2.5px;
+  z-index: 999;
+  background: linear-gradient(90deg, var(--green-light), var(--gold));
+  transform-origin: right center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+}
+
+.top-nav-progress.is-active {
+  transform: scaleX(0.88);
+  opacity: 1;
+}
+
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mushafTurnNext {
+  from {
+    opacity: 0;
+    transform: translateX(-20px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes mushafTurnPrev {
+  from {
+    opacity: 0;
+    transform: translateX(20px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes ayahPulseAura {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(212, 158, 50, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(212, 158, 50, 0);
+  }
+}
+
+@keyframes tasmee3RingBurst {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes goldenShimmerSweep {
+  0% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(-120%);
+  }
+}
+
+.stagger-reveal {
+  animation: cardReveal 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 32ms);
+}
+
+.mushaf-face-section.is-turn-next {
+  animation: mushafTurnNext 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mushaf-face-section.is-turn-prev {
+  animation: mushafTurnPrev 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.three-canvas-mount canvas {
+  opacity: 0;
+  transition: opacity 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.three-canvas-mount.is-ready canvas {
+  opacity: 1;
+}
+
+.ayah-span.is-playing {
+  animation: ayahPulseAura 2.2s ease-in-out infinite;
+}
+
+.stat-card,
+.badge-card,
+.dhikr-card {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 200ms ease,
+              box-shadow 200ms ease;
+}
+
+.stat-card:hover,
+.badge-card.is-unlocked:hover {
+  transform: translateY(-3px);
+  border-color: rgba(212, 158, 50, 0.55);
+}
+
+.tasmee3-main-btn {
+  position: relative;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.tasmee3-main-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+  transform: translateX(120%);
+  pointer-events: none;
+}
+
+.tasmee3-main-btn:hover::after {
+  animation: goldenShimmerSweep 720ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tasmee3-main-btn.is-rippling::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--gold);
+  animation: tasmee3RingBurst 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+.goal-celebration-banner {
+  animation: cardReveal 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.schedule-day-box {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+
+.schedule-day-box:hover {
+  transform: translateY(-2px);
+}
+
+.dhikr-tap-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.dhikr-card.is-done {
+  animation: cardReveal 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surah-index-card,
+.juz-index-card,
+.dhikr-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 90px;
+}
+
+.bottom-nav-item {
+  transition: color var(--transition-fast), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bottom-nav-item:active {
+  transform: scale(0.92);
+}
+
+.bottom-nav-item.active svg {
+  transform: translateY(-1px);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 767px) {
+  .top-header,
+  .bottom-nav {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .bottom-nav-item {
+    font-size: 0.65rem;
+    gap: 2px;
+  }
+
+  .bottom-nav-item svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+/* ==========================================================================
+   Surah Reading Progress Strip, Hizb/Rub Markers & Touch Swipe Hint
+   ========================================================================== */
+.mushaf-surah-progress-wrap {
+  margin: -4px 0 14px;
+}
+
+.mushaf-surah-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+}
+
+.mushaf-surah-progress-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.mushaf-surah-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--green-primary), var(--gold));
+  transition: width 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mushaf-hizb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  margin: 4px 6px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(212, 158, 50, 0.45);
+  color: var(--gold);
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 700;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.mushaf-swipe-hint {
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  margin-top: 10px;
+  opacity: 0.85;
+}
+
+@media (min-width: 1024px) {
+  .mushaf-swipe-hint {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Golden Celebration Sparks (Compositor-Only)
+   ========================================================================== */
+.celebration-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 990;
+  overflow: hidden;
+}
+
+@keyframes goldenSparkBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(calc(var(--dx) * 0.35), calc(var(--dy) * 0.35), 0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0) scale(0.35);
+  }
+}
+
+.celebration-spark {
+  position: fixed;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFE58A 0%, #D49E32 65%, #147E54 100%);
+  box-shadow: 0 0 10px rgba(245, 196, 67, 0.65);
+  animation: goldenSparkBurst 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.celebration-spark.is-emerald {
+  background: radial-gradient(circle, #7EF7C0 0%, #26AD73 75%);
+  box-shadow: 0 0 10px rgba(43, 224, 146, 0.55);
+}
+
+/* ==========================================================================
+   Prayer Times Tracker, Geolocation, Qibla Compass & Smart Context
+   ========================================================================== */
+.prayer-hero-card {
+  background: linear-gradient(135deg, rgba(20, 126, 84, 0.14), rgba(212, 158, 50, 0.1));
+  border: 1px solid rgba(212, 158, 50, 0.38);
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  margin-bottom: 22px;
+  box-shadow: var(--shadow-md);
+}
+
+.prayer-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.prayer-countdown-box {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--gold);
+  min-width: 190px;
+}
+
+.prayer-countdown-clock {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.home-prayer-pills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.home-prayer-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.home-prayer-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.home-prayer-pill.is-next {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.home-prayer-pill.is-done {
+  border-color: var(--green-light);
+  background: var(--green-soft);
+}
+
+.home-prayer-pill-check {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.home-prayer-pill.is-done .home-prayer-pill-check {
+  color: var(--green-light);
+}
+
+.prayer-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.prayer-row-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  border-radius: 18px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.prayer-row-card.is-next {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, var(--gold-soft), var(--bg-secondary));
+}
+
+.prayer-row-card.is-done {
+  border-color: var(--green-light);
+  background: var(--green-soft);
+}
+
+.prayer-row-card.is-info-only {
+  opacity: 0.88;
+}
+
+.qibla-compass-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  margin-top: 14px;
+}
+
+.qibla-compass-ring {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.qibla-needle {
+  width: 44px;
+  height: 44px;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.prayer-history-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.prayer-history-day {
+  padding: 10px 8px;
+  border-radius: 13px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  text-align: center;
+}
+
+.prayer-history-day.is-full {
+  border-color: var(--gold);
+  background: var(--gold-soft);
 }
 

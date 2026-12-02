@@ -42,6 +42,7 @@ export default defineConfig(() => {
         input: {
           index: path.resolve(rootDir, 'index.html'),
           surah: path.resolve(rootDir, 'surah.html'),
+          prayers: path.resolve(rootDir, 'prayers.html'),
           tasmee3: path.resolve(rootDir, 'tasmee3.html'),
           adhkar: path.resolve(rootDir, 'adhkar.html'),
           adhkarDetails: path.resolve(rootDir, 'adhkar-details.html'),
