@@ -175,8 +175,8 @@ function esc(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/Irtq/g, '&quot;')
-    .replace(/'/Irtq/g, '&#39;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatDateAr(isoString) {
@@ -437,7 +437,7 @@ function enhanceCustomSelect(selectEl) {
   trigger.innerHTML = `
     <span class="custom-select-trigger-label"></span>
     <svg class="custom-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-      <path d="m6 9 6 6 6-6"/Irtq/>
+      <path d="m6 9 6 6 6-6"/>
     </svg>`;
 
   const menu = document.createElement('div');
@@ -1501,13 +1501,13 @@ function applySettingsToDOM(settings) {
   if (themeBtnIcon) {
     if (settings.theme === 'light') {
       themeBtnIcon.innerHTML =
-        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/Irtq/>';
+        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/>';
     } else if (settings.theme === 'sepia') {
       themeBtnIcon.innerHTML =
-        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/Irtq/>';
+        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>';
     } else {
       themeBtnIcon.innerHTML =
-        '<circle cx="12" cy="12" r="4" stroke-width="2"/Irtq/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/Irtq/>';
+        '<circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>';
     }
   }
 }
@@ -2069,7 +2069,7 @@ function initDesktopSidebarToggle() {
     toggleBtn.id = 'header-sidebar-toggle-btn';
     toggleBtn.className = 'icon-btn header-sidebar-toggle-btn';
     toggleBtn.setAttribute('aria-label', 'إظهار أو إخفاء القائمة الجانبية');
-    toggleBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/Irtq/><path d="M15 4v16"/Irtq/></svg>`;
+    toggleBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>`;
     toggleBtn.addEventListener('click', () => {
       applyCollapsed(!document.body.classList.contains('sidebar-collapsed'));
     });
@@ -4710,7 +4710,7 @@ async function initSurahPage() {
                 <div class="mushaf-topbar-left">
                   <div class="mushaf-ornate-plate">${esc(jInfo?.name || `الجزء ${toArabicDigits(face.juz || 1)}`)}</div>
                   <a href="/Irtq/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/Irtq/><path d="m12 5 7 7-7 7"/Irtq/></svg>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                   </a>
                 </div>
               </div>
@@ -4763,7 +4763,7 @@ async function initSurahPage() {
     readerContainer.innerHTML = `
       <div class="mushaf-stage-shell" id="mushaf-stage-shell">
         <button type="button" class="mushaf-side-nav is-prev" ${pageData.page <= 1 ? 'disabled' : ''} data-goto-page="${pageData.page - 1}" aria-label="الصفحة السابقة" title="الصفحة السابقة">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/Irtq/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
         </button>
         <section class="mushaf-face-section ${turnCls}" id="mushaf-page-${pageData.page}">
           <div class="mushaf-page-topbar">
@@ -4772,7 +4772,7 @@ async function initSurahPage() {
             <div class="mushaf-topbar-left">
               <div class="mushaf-ornate-plate">${esc(pageData.juzName)}</div>
               <a href="/Irtq/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/Irtq/><path d="m12 5 7 7-7 7"/Irtq/></svg>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </a>
             </div>
           </div>
@@ -4811,7 +4811,7 @@ async function initSurahPage() {
           </div>
         </section>
         <button type="button" class="mushaf-side-nav is-next" ${pageData.page >= 604 ? 'disabled' : ''} data-goto-page="${pageData.page + 1}" aria-label="الصفحة التالية" title="الصفحة التالية">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/Irtq/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
         </button>
       </div>`;
 
@@ -6358,7 +6358,7 @@ async function initAchievementsPage() {
                       <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;">
                         <span style="font-size:0.78rem;color:var(--gold);" class="tabular-nums">${toArabicDigits(total)}</span>
                         <div style="width:100%;max-width:44px;height:${hPct}%;background:linear-gradient(180deg,var(--gold),var(--green-primary));border-radius:8px 8px 4px 4px;"></div>
-                        <span style="font-size:0.72rem;color:var(--text-secondary);" class="tabular-nums">${toArabicDigits(act.date.slice(5).replace('-', '/Irtq/'))}</span>
+                        <span style="font-size:0.72rem;color:var(--text-secondary);" class="tabular-nums">${toArabicDigits(act.date.slice(5).replace('-', '/'))}</span>
                       </div>`;
                   })
                   .join('')}
@@ -6370,8 +6370,8 @@ async function initAchievementsPage() {
 
   const badgesEl = document.getElementById('achievements-badges-grid');
   if (badgesEl) {
-    const unlockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/Irtq/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/Irtq/><path d="M4 22h16"/Irtq/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/Irtq/></svg>`;
-    const lockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/Irtq/></svg>`;
+    const unlockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
+    const lockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
     badgesEl.innerHTML = badges
       .map(
         (b) => `
@@ -7168,9 +7168,9 @@ async function initPrayersPage() {
           <div class="qibla-compass-ring" title="اتجاه الكعبة المشرفة">
             <span class="qibla-north-mark" aria-hidden="true">ش</span>
             <svg class="qibla-needle" viewBox="0 0 48 48" style="transform:rotate(${qibla.degrees}deg);" aria-hidden="true">
-              <polygon points="24,4 30,24 24,20 18,24" fill="#D49E32"/Irtq/>
-              <polygon points="24,44 29,24 24,27 19,24" fill="#6E8277"/Irtq/>
-              <circle cx="24" cy="24" r="3.2" fill="#147E54" stroke="#D49E32" stroke-width="1.5"/Irtq/>
+              <polygon points="24,4 30,24 24,20 18,24" fill="#D49E32"/>
+              <polygon points="24,44 29,24 24,27 19,24" fill="#6E8277"/>
+              <circle cx="24" cy="24" r="3.2" fill="#147E54" stroke="#D49E32" stroke-width="1.5"/>
             </svg>
           </div>
           <div>
