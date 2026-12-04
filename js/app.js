@@ -175,8 +175,8 @@ function esc(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/"/Irtq/g, '&quot;')
+    .replace(/'/Irtq/g, '&#39;');
 }
 
 function formatDateAr(isoString) {
@@ -437,7 +437,7 @@ function enhanceCustomSelect(selectEl) {
   trigger.innerHTML = `
     <span class="custom-select-trigger-label"></span>
     <svg class="custom-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-      <path d="m6 9 6 6 6-6"/>
+      <path d="m6 9 6 6 6-6"/Irtq/>
     </svg>`;
 
   const menu = document.createElement('div');
@@ -1501,13 +1501,13 @@ function applySettingsToDOM(settings) {
   if (themeBtnIcon) {
     if (settings.theme === 'light') {
       themeBtnIcon.innerHTML =
-        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/>';
+        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/Irtq/>';
     } else if (settings.theme === 'sepia') {
       themeBtnIcon.innerHTML =
-        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>';
+        '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/Irtq/>';
     } else {
       themeBtnIcon.innerHTML =
-        '<circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>';
+        '<circle cx="12" cy="12" r="4" stroke-width="2"/Irtq/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/Irtq/>';
     }
   }
 }
@@ -1551,7 +1551,7 @@ function isRunningStandalone() {
 
 function registerPWA() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+    navigator.serviceWorker.register('/Irtq/service-worker.js').catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -1838,8 +1838,8 @@ function initGlobalHeaderAndModals() {
 let spaNavigating = false;
 
 function syncNavigationActiveStates(targetPathname) {
-  const normalized = targetPathname === '/' ? '/index.html' : targetPathname;
-  const activeNavHref = normalized === '/adhkar-details.html' ? '/adhkar.html' : normalized;
+  const normalized = targetPathname === '/Irtq/' ? '/Irtq/index.html' : targetPathname;
+  const activeNavHref = normalized === '/Irtq/adhkar-details.html' ? '/Irtq/adhkar.html' : normalized;
 
   document.querySelectorAll('.desktop-sidebar .sidebar-nav-item').forEach((link) => {
     const hrefPath = new URL(link.getAttribute('href'), window.location.origin).pathname;
@@ -1861,7 +1861,7 @@ async function navigateSpa(rawHref, { push = true } = {}) {
     return;
   }
 
-  if (targetUrl.origin !== window.location.origin || targetUrl.pathname.startsWith('/api/')) {
+  if (targetUrl.origin !== window.location.origin || targetUrl.pathname.startsWith('/Irtq/api/')) {
     window.location.href = targetUrl.href;
     return;
   }
@@ -1965,7 +1965,7 @@ function initSpaNavigation() {
   const prefetchLink = (a) => {
     if (!a) return;
     const href = a.getAttribute('href');
-    if (!href || !href.startsWith('/') || href.startsWith('/api/') || href.includes('#')) return;
+    if (!href || !href.startsWith('/Irtq/') || href.startsWith('/Irtq/api/') || href.includes('#')) return;
     const path = href.split('?')[0];
     if (path === window.location.pathname || prefetchedHrefs.has(path)) return;
     prefetchedHrefs.add(path);
@@ -1979,7 +1979,7 @@ function initSpaNavigation() {
   document.addEventListener(
     'pointerenter',
     (e) => {
-      const a = e.target.closest?.('a[href^="/"]');
+      const a = e.target.closest?.('a[href^="/Irtq/"]');
       if (a) prefetchLink(a);
     },
     { capture: true, passive: true }
@@ -1988,7 +1988,7 @@ function initSpaNavigation() {
   document.addEventListener(
     'touchstart',
     (e) => {
-      const a = e.target.closest?.('a[href^="/"]');
+      const a = e.target.closest?.('a[href^="/Irtq/"]');
       if (a) prefetchLink(a);
     },
     { capture: true, passive: true }
@@ -2016,8 +2016,8 @@ function initSpaNavigation() {
     } catch {
       return;
     }
-    if (parsed.origin !== window.location.origin || parsed.pathname.startsWith('/api/')) return;
-    if (parsed.pathname !== '/' && !parsed.pathname.endsWith('.html')) return;
+    if (parsed.origin !== window.location.origin || parsed.pathname.startsWith('/Irtq/api/')) return;
+    if (parsed.pathname !== '/Irtq/' && !parsed.pathname.endsWith('.html')) return;
 
     e.preventDefault();
     navigateSpa(parsed.href, { push: true });
@@ -2069,7 +2069,7 @@ function initDesktopSidebarToggle() {
     toggleBtn.id = 'header-sidebar-toggle-btn';
     toggleBtn.className = 'icon-btn header-sidebar-toggle-btn';
     toggleBtn.setAttribute('aria-label', 'إظهار أو إخفاء القائمة الجانبية');
-    toggleBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>`;
+    toggleBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/Irtq/><path d="M15 4v16"/Irtq/></svg>`;
     toggleBtn.addEventListener('click', () => {
       applyCollapsed(!document.body.classList.contains('sidebar-collapsed'));
     });
@@ -2171,7 +2171,7 @@ async function openNotificationsModal() {
   items.push({
     title: `الصلاة القادمة: ${smartCtx.nextPrayer.label} (${smartCtx.nextPrayer.formatted})`,
     desc: `يتبقى ${smartCtx.nextPrayer.countdownText} · الصلوات المسجلة اليوم: ${toArabicDigits(smartCtx.prayersDoneCount)} من ٥`,
-    href: '/prayers.html',
+    href: '/Irtq/prayers.html',
     btnLabel: 'مواقيت وتتبّع الصلاة'
   });
   if (state.settings.notifyTasmee3Days) {
@@ -2269,7 +2269,7 @@ async function runGlobalSearch(query) {
       const sMeta = pInfo ? meta.surahs[(pInfo.startSurah || 1) - 1] : null;
       html += `<div style="font-weight:700;color:var(--green-primary);margin:8px 0;">انتقال مباشر لصفحة المصحف</div>`;
       html += `
-        <a href="/surah.html?page=${pNum}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+        <a href="/Irtq/surah.html?page=${pNum}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
           <div style="font-weight:700;color:var(--gold);">صفحة ${toArabicDigits(pNum)} من المصحف</div>
           <div style="font-size:0.82rem;color:var(--text-secondary);">${esc(sMeta?.name || '')} · الجزء ${toArabicDigits(pInfo?.juz || 1)}</div>
         </a>`;
@@ -2283,7 +2283,7 @@ async function runGlobalSearch(query) {
       const jInfo = meta.juz[jNum - 1];
       html += `<div style="font-weight:700;color:var(--green-primary);margin:8px 0;">الانتقال للجزء</div>`;
       html += `
-        <a href="/surah.html?juz=${jNum}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+        <a href="/Irtq/surah.html?juz=${jNum}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
           <div style="font-weight:700;color:var(--gold);">${esc(jInfo?.name || `الجزء ${toArabicDigits(jNum)}`)}</div>
           <div style="font-size:0.82rem;color:var(--text-secondary);">يبدأ من صفحة ${toArabicDigits(jInfo?.startPage || 1)}</div>
         </a>`;
@@ -2304,7 +2304,7 @@ async function runGlobalSearch(query) {
     html += surahMatches
       .map(
         (s) => `
-      <a href="/surah.html?surah=${s.number}&page=${s.startPage}" class="card" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:12px;">
+      <a href="/Irtq/surah.html?surah=${s.number}&page=${s.startPage}" class="card" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:12px;">
         <div>
           <div style="font-family:var(--font-quran);font-size:1.18rem;font-weight:700;">${toArabicDigits(s.number)}. ${esc(s.name)}</div>
           <div style="font-size:0.8rem;color:var(--text-secondary);">${esc(s.revelationType)} · ${toArabicDigits(s.ayahCount)} آية · صفحة ${toArabicDigits(s.startPage)}</div>
@@ -2326,7 +2326,7 @@ async function runGlobalSearch(query) {
       .map((it) => {
         const sMeta = meta.surahs[it.s - 1];
         return `
-      <a href="/surah.html?surah=${it.s}&page=${it.p}&ayah=${it.a}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+      <a href="/Irtq/surah.html?surah=${it.s}&page=${it.p}&ayah=${it.a}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
         <div style="font-family:var(--font-quran);font-size:1.15rem;margin-bottom:4px;">${esc(it.t)}</div>
         <div style="font-size:0.8rem;color:var(--text-secondary);">${esc(sMeta?.name || `سورة ${it.s}`)} · الآية ${toArabicDigits(it.a)} · صفحة ${toArabicDigits(it.p)}</div>
       </a>`;
@@ -2349,7 +2349,7 @@ async function runGlobalSearch(query) {
       .slice(0, 5)
       .map(
         ({ cat, item }) => `
-      <a href="/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+      <a href="/Irtq/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
         <div style="font-size:0.94rem;margin-bottom:4px;">${esc(item.text.slice(0, 120))}...</div>
         <div style="font-size:0.8rem;color:var(--text-secondary);">${esc(cat.title)}</div>
       </a>`
@@ -2367,7 +2367,7 @@ async function runGlobalSearch(query) {
       .slice(0, 5)
       .map(
         (n) => `
-      <a href="/notes.html" class="card" style="display:block;margin-bottom:8px;padding:12px;">
+      <a href="/Irtq/notes.html" class="card" style="display:block;margin-bottom:8px;padding:12px;">
         <div style="font-weight:700;">${esc(n.title)}</div>
         <div style="font-size:0.85rem;color:var(--text-secondary);">${esc(n.content.slice(0, 100))}</div>
       </a>`
@@ -2381,12 +2381,12 @@ async function runGlobalSearch(query) {
 /* ---------------- Daily Routine & Page-by-Page Smart Routine ---------------- */
 
 const DAILY_ROUTINE_ITEMS = [
-  { key: 'fajrPrayer', label: 'صلاة الفجر وبداية اليوم', href: '/prayers.html' },
-  { key: 'tilawahDone', label: 'ورد التلاوة (المصحف)', href: '/surah.html' },
-  { key: 'tasmee3Done', label: 'ورد التسميع (٣٣ مرة)', href: '/tasmee3.html' },
-  { key: 'morningAdhkar', label: 'أذكار الصباح', href: '/adhkar-details.html?category=sabah' },
-  { key: 'eveningAdhkar', label: 'أذكار المساء', href: '/adhkar-details.html?category=masaa' },
-  { key: 'tadabburDone', label: 'تفسير وتدبر آية', href: '/notes.html' }
+  { key: 'fajrPrayer', label: 'صلاة الفجر وبداية اليوم', href: '/Irtq/prayers.html' },
+  { key: 'tilawahDone', label: 'ورد التلاوة (المصحف)', href: '/Irtq/surah.html' },
+  { key: 'tasmee3Done', label: 'ورد التسميع (٣٣ مرة)', href: '/Irtq/tasmee3.html' },
+  { key: 'morningAdhkar', label: 'أذكار الصباح', href: '/Irtq/adhkar-details.html?category=sabah' },
+  { key: 'eveningAdhkar', label: 'أذكار المساء', href: '/Irtq/adhkar-details.html?category=masaa' },
+  { key: 'tadabburDone', label: 'تفسير وتدبر آية', href: '/Irtq/notes.html' }
 ];
 
 const PAGE_ROUTINES = {
@@ -2395,7 +2395,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'تفقد السورة والوجه الحالي', href: '#home-hero-face', routineKey: 'tilawahDone', active: true },
       { label: 'تحقق من الصلوات والورد', href: '#home-prayer-tracker-card', routineKey: 'fajrPrayer' },
-      { label: 'انتقل للتلاوة أو التسميع', href: '/tasmee3.html', routineKey: 'tasmee3Done' }
+      { label: 'انتقل للتلاوة أو التسميع', href: '/Irtq/tasmee3.html', routineKey: 'tasmee3Done' }
     ]
   },
   surah: {
@@ -2403,7 +2403,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'تلاوة واستماع', href: '#surah-audio-dock', routineKey: 'tilawahDone', active: true },
       { label: 'فهم التفسير والمتشابهات', href: '#mushaf-reader-content', routineKey: 'tadabburDone' },
-      { label: 'اختبار الحفظ ثم التسميع', href: '/tasmee3.html', routineKey: 'tasmee3Done' }
+      { label: 'اختبار الحفظ ثم التسميع', href: '/Irtq/tasmee3.html', routineKey: 'tasmee3Done' }
     ]
   },
   prayers: {
@@ -2411,7 +2411,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'تحقق من المواقيت والموقع', href: '#prayers-location-card' },
       { label: 'سجّل صلواتك الخمس اليوم', href: '#prayers-checklist-card', routineKey: 'fajrPrayer', active: true },
-      { label: 'أذكار الصباح والمساء والورد', href: '/adhkar.html', routineKey: 'morningAdhkar' }
+      { label: 'أذكار الصباح والمساء والورد', href: '/Irtq/adhkar.html', routineKey: 'morningAdhkar' }
     ]
   },
   tasmee3: {
@@ -2419,15 +2419,15 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'اختيار السورة والوجه', href: '#tasmee3-side-summary' },
       { label: 'تسجيل التكرار حتى ٣٣ مرة', href: '#tasmee3-counter-container', routineKey: 'tasmee3Done', active: true },
-      { label: 'مراجعة الأوجه وتوثيق الإنجاز', href: '/achievements.html' }
+      { label: 'مراجعة الأوجه وتوثيق الإنجاز', href: '/Irtq/achievements.html' }
     ]
   },
   adhkar: {
     title: 'روتين الأذكار اليومية',
     steps: [
-      { label: 'أذكار الصباح', href: '/adhkar-details.html?category=sabah', routineKey: 'morningAdhkar', active: true },
-      { label: 'أذكار المساء', href: '/adhkar-details.html?category=masaa', routineKey: 'eveningAdhkar' },
-      { label: 'أذكار ما بعد الصلاة والنوم', href: '/adhkar-details.html?category=nawm' }
+      { label: 'أذكار الصباح', href: '/Irtq/adhkar-details.html?category=sabah', routineKey: 'morningAdhkar', active: true },
+      { label: 'أذكار المساء', href: '/Irtq/adhkar-details.html?category=masaa', routineKey: 'eveningAdhkar' },
+      { label: 'أذكار ما بعد الصلاة والنوم', href: '/Irtq/adhkar-details.html?category=nawm' }
     ]
   },
   'adhkar-details': {
@@ -2435,7 +2435,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'قراءة الذكر بتركيز', href: '#adhkar-items-list', active: true },
       { label: 'الضغط حتى يكتمل العداد', href: '#adhkar-items-list' },
-      { label: 'العودة لباقي الأذكار', href: '/adhkar.html' }
+      { label: 'العودة لباقي الأذكار', href: '/Irtq/adhkar.html' }
     ]
   },
   achievements: {
@@ -2451,7 +2451,7 @@ const PAGE_ROUTINES = {
     steps: [
       { label: 'مراجعة الآيات المحفوظة', href: '#favorites-list', active: true },
       { label: 'الاستماع السريع للآية', href: '#favorites-list' },
-      { label: 'فتح الموضع في المصحف', href: '/surah.html' }
+      { label: 'فتح الموضع في المصحف', href: '/Irtq/surah.html' }
     ]
   },
   notes: {
@@ -2626,8 +2626,8 @@ async function initHomePage() {
             </div>
 
             <div class="hero-actions">
-              <a href="/tasmee3.html?surah=${activeSurahNum}&face=${encodeURIComponent(currentFace.id)}" class="btn btn-primary btn-lg">الانتقال إلى التسميع</a>
-              <a href="/surah.html?surah=${activeSurahNum}&page=${currentFace.mushafPage}" class="btn btn-outline btn-lg">تلاوة الوجه</a>
+              <a href="/Irtq/tasmee3.html?surah=${activeSurahNum}&face=${encodeURIComponent(currentFace.id)}" class="btn btn-primary btn-lg">الانتقال إلى التسميع</a>
+              <a href="/Irtq/surah.html?surah=${activeSurahNum}&page=${currentFace.mushafPage}" class="btn btn-outline btn-lg">تلاوة الوجه</a>
             </div>
           </div>
 
@@ -2696,7 +2696,7 @@ async function initHomePage() {
           <div class="stat-value stat-value-gold">${toArabicDigits(stats.adhkarOverallPercent)}٪</div>
           <div class="stat-sub">${toArabicDigits(stats.totalAdhkarCompletedCount)} / ${toArabicDigits(stats.totalAdhkarTarget)} ذكرًا</div>
         </div>
-        <a href="/surah.html?surah=${lastRead.surahNumber}&page=${lastRead.page}&ayah=${lastRead.ayah}" class="stat-card card-interactive stagger-reveal" style="--stagger-i:3;">
+        <a href="/Irtq/surah.html?surah=${lastRead.surahNumber}&page=${lastRead.page}&ayah=${lastRead.ayah}" class="stat-card card-interactive stagger-reveal" style="--stagger-i:3;">
           <div class="stat-label">آخر موضع قراءة</div>
           <div class="stat-value" style="font-size:1.22rem;">${esc(lastReadSurahMeta?.name || 'سورة البقرة')}</div>
           <div class="stat-sub">الآية ${toArabicDigits(lastRead.ayah)} · صفحة ${toArabicDigits(lastRead.page)}</div>
@@ -2815,8 +2815,8 @@ async function initHomePage() {
                       </div>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                      <a href="/surah.html?surah=${activeSurahNum}&page=${fObj.mushafPage}" class="btn btn-outline btn-sm">تلاوة الوجه</a>
-                      <a href="/tasmee3.html?surah=${activeSurahNum}&face=${encodeURIComponent(fObj.id)}" class="btn btn-primary btn-sm">تسميع الوجه</a>
+                      <a href="/Irtq/surah.html?surah=${activeSurahNum}&page=${fObj.mushafPage}" class="btn btn-outline btn-sm">تلاوة الوجه</a>
+                      <a href="/Irtq/tasmee3.html?surah=${activeSurahNum}&face=${encodeURIComponent(fObj.id)}" class="btn btn-primary btn-sm">تسميع الوجه</a>
                     </div>
                   </div>`
                 : ''
@@ -2914,7 +2914,7 @@ async function initHomePage() {
             <span style="font-size:0.78rem;color:var(--text-secondary);">الصلاة القادمة: <strong style="color:var(--text-primary);">${esc(ctx.nextPrayer.label)}</strong> (${esc(ctx.nextPrayer.formatted)})</span>
             <span class="prayer-countdown-clock" id="home-next-prayer-clock">${esc(ctx.nextPrayer.countdownText)}</span>
           </div>
-          <a href="/prayers.html" class="btn btn-outline btn-sm">المواقيت والقبلة</a>
+          <a href="/Irtq/prayers.html" class="btn btn-outline btn-sm">المواقيت والقبلة</a>
         </div>
       </div>
 
@@ -3017,7 +3017,7 @@ async function initHomePage() {
                  <button type="button" class="btn btn-gold btn-sm" id="khatma-complete-today-btn" ${khatma.todayGoalMet ? 'disabled' : ''}>${khatma.todayGoalMet ? '✓ أتممت ورد اليوم' : 'إتمام ورد اليوم'}</button>`
           }
           <button type="button" class="btn btn-outline btn-sm" id="khatma-sub-1-btn" ${khatma.pagesDone <= 0 ? 'disabled' : ''}>-١</button>
-          <a href="/surah.html?page=${Math.min(604, Math.max(1, khatma.pagesDone + 1))}" class="btn btn-outline btn-sm">متابعة القراءة</a>
+          <a href="/Irtq/surah.html?page=${Math.min(604, Math.max(1, khatma.pagesDone + 1))}" class="btn btn-outline btn-sm">متابعة القراءة</a>
         </div>
       </div>
 
@@ -3047,7 +3047,7 @@ async function initHomePage() {
                     </div>
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <a href="/surah.html?surah=${it.surahNumber}&page=${it.mushafPage}" class="btn btn-outline btn-sm">قراءة</a>
+                    <a href="/Irtq/surah.html?surah=${it.surahNumber}&page=${it.mushafPage}" class="btn btn-outline btn-sm">قراءة</a>
                     <button type="button" class="btn btn-primary btn-sm" data-mark-reviewed="${esc(it.faceId)}">✓ راجعته</button>
                   </div>
                 </div>`
@@ -3323,7 +3323,7 @@ const globalAudioEngine = (() => {
           <button type="button" class="mini-audio-btn" id="mini-audio-prev-btn" aria-label="السابق" title="السابق">⏮</button>
           <button type="button" class="mini-audio-btn is-primary" id="mini-audio-play-btn" aria-label="تشغيل أو إيقاف مؤقت">تشغيل</button>
           <button type="button" class="mini-audio-btn" id="mini-audio-next-btn" aria-label="التالي" title="التالي">⏭</button>
-          <a href="/surah.html" class="mini-audio-btn is-link" id="mini-audio-open-surah">المصحف</a>
+          <a href="/Irtq/surah.html" class="mini-audio-btn is-link" id="mini-audio-open-surah">المصحف</a>
           <button type="button" class="mini-audio-btn is-stop" id="mini-audio-stop-btn" aria-label="إيقاف التلاوة" title="إيقاف نهائي">✕</button>
         </div>
       </div>`;
@@ -3374,7 +3374,7 @@ const globalAudioEngine = (() => {
     if (openLink) {
       openLink.setAttribute(
         'href',
-        `/surah.html?surah=${audioState.surahNumber}&page=${audioState.pageNumber || 1}&ayah=${audioState.currentAyah}`
+        `/Irtq/surah.html?surah=${audioState.surahNumber}&page=${audioState.pageNumber || 1}&ayah=${audioState.currentAyah}`
       );
     }
   }
@@ -4709,8 +4709,8 @@ async function initSurahPage() {
                 <div class="mushaf-topbar-meta">الوجه ${toArabicDigits(face.faceNumber)} · الآيات ${toArabicDigits(face.startAyah)}–${toArabicDigits(face.endAyah)}</div>
                 <div class="mushaf-topbar-left">
                   <div class="mushaf-ornate-plate">${esc(jInfo?.name || `الجزء ${toArabicDigits(face.juz || 1)}`)}</div>
-                  <a href="/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                  <a href="/Irtq/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/Irtq/><path d="m12 5 7 7-7 7"/Irtq/></svg>
                   </a>
                 </div>
               </div>
@@ -4763,7 +4763,7 @@ async function initSurahPage() {
     readerContainer.innerHTML = `
       <div class="mushaf-stage-shell" id="mushaf-stage-shell">
         <button type="button" class="mushaf-side-nav is-prev" ${pageData.page <= 1 ? 'disabled' : ''} data-goto-page="${pageData.page - 1}" aria-label="الصفحة السابقة" title="الصفحة السابقة">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/Irtq/></svg>
         </button>
         <section class="mushaf-face-section ${turnCls}" id="mushaf-page-${pageData.page}">
           <div class="mushaf-page-topbar">
@@ -4771,8 +4771,8 @@ async function initSurahPage() {
             <div class="mushaf-topbar-meta">صفحة ${toArabicDigits(pageData.page)} · من ${toArabicDigits(firstAyah?.number || 1)} إلى ${toArabicDigits(lastAyah?.number || 1)}</div>
             <div class="mushaf-topbar-left">
               <div class="mushaf-ornate-plate">${esc(pageData.juzName)}</div>
-              <a href="/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              <a href="/Irtq/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/Irtq/><path d="m12 5 7 7-7 7"/Irtq/></svg>
               </a>
             </div>
           </div>
@@ -4811,7 +4811,7 @@ async function initSurahPage() {
           </div>
         </section>
         <button type="button" class="mushaf-side-nav is-next" ${pageData.page >= 604 ? 'disabled' : ''} data-goto-page="${pageData.page + 1}" aria-label="الصفحة التالية" title="الصفحة التالية">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/Irtq/></svg>
         </button>
       </div>`;
 
@@ -5745,7 +5745,7 @@ async function initTasmee3Page() {
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px;">
           <button type="button" class="btn btn-outline btn-sm" id="tasmee3-undo-btn" ${count <= 0 ? 'disabled' : ''}>تراجع</button>
           <button type="button" class="btn btn-danger btn-sm" id="tasmee3-reset-btn" ${count <= 0 ? 'disabled' : ''}>إعادة ضبط الوجه</button>
-          <a href="/surah.html?surah=${activeSurahNum}&page=${face.mushafPage}" class="btn btn-outline btn-sm">قراءة الوجه</a>
+          <a href="/Irtq/surah.html?surah=${activeSurahNum}&page=${face.mushafPage}" class="btn btn-outline btn-sm">قراءة الوجه</a>
           <button type="button" class="btn btn-gold btn-sm" id="tasmee3-share-card-btn">بطاقة إنجاز (صورة)</button>
         </div>`;
 
@@ -5978,7 +5978,7 @@ async function initAdhkarPage() {
     const percent = totalTarget > 0 ? Math.round((totalDone / totalTarget) * 100) : 0;
 
     cardsHtml.push(`
-      <a href="/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="adhkar-hub-card ${percent >= 100 ? 'is-complete' : ''}">
+      <a href="/Irtq/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="adhkar-hub-card ${percent >= 100 ? 'is-complete' : ''}">
         <div class="adhkar-hub-head">
           <h2 class="adhkar-hub-title">${esc(cat.title)}</h2>
           <span class="adhkar-hub-count tabular-nums">${toArabicDigits(cat.items.length)} ذِكرًا</span>
@@ -6112,7 +6112,7 @@ async function initAdhkarDetailsPage() {
           </div>
           <div class="adhkar-reader-header">
             <div>
-              <a href="/adhkar.html" class="adhkar-back-link">→ الأذكار</a>
+              <a href="/Irtq/adhkar.html" class="adhkar-back-link">→ الأذكار</a>
               <h1 class="page-title">${esc(category.title)}</h1>
             </div>
             <div class="adhkar-reader-actions">
@@ -6358,7 +6358,7 @@ async function initAchievementsPage() {
                       <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;">
                         <span style="font-size:0.78rem;color:var(--gold);" class="tabular-nums">${toArabicDigits(total)}</span>
                         <div style="width:100%;max-width:44px;height:${hPct}%;background:linear-gradient(180deg,var(--gold),var(--green-primary));border-radius:8px 8px 4px 4px;"></div>
-                        <span style="font-size:0.72rem;color:var(--text-secondary);" class="tabular-nums">${toArabicDigits(act.date.slice(5).replace('-', '/'))}</span>
+                        <span style="font-size:0.72rem;color:var(--text-secondary);" class="tabular-nums">${toArabicDigits(act.date.slice(5).replace('-', '/Irtq/'))}</span>
                       </div>`;
                   })
                   .join('')}
@@ -6370,8 +6370,8 @@ async function initAchievementsPage() {
 
   const badgesEl = document.getElementById('achievements-badges-grid');
   if (badgesEl) {
-    const unlockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
-    const lockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    const unlockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/Irtq/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/Irtq/><path d="M4 22h16"/Irtq/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/Irtq/></svg>`;
+    const lockedBadgeSvg = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/Irtq/></svg>`;
     badgesEl.innerHTML = badges
       .map(
         (b) => `
@@ -6540,7 +6540,7 @@ async function initSettingsPage() {
       triggerLocalBrowserNotification(
         'تنبيهات مَقْرَأَةُ ارْتَقِ مفعّلة',
         'ستصلك تنبيهات الأذكار ومواعيد التسميع ومواقيت الصلاة تلقائيًا.',
-        '/index.html'
+        '/Irtq/index.html'
       );
       runSmartNotificationTick();
     } else {
@@ -6646,7 +6646,7 @@ async function initSettingsPage() {
                         <div style="font-size:0.78rem;color:var(--text-secondary);" class="tabular-nums">${mb} MB · ${toArabicDigits(p.fileCount || 1)} ملف</div>
                       </div>
                       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <a href="/surah.html?surah=${p.surahNumber}" class="btn btn-outline btn-sm">تشغيل</a>
+                        <a href="/Irtq/surah.html?surah=${p.surahNumber}" class="btn btn-outline btn-sm">تشغيل</a>
                         <button type="button" class="btn btn-danger btn-sm" data-remove-offline-surah="${p.surahNumber}" data-remove-offline-provider="${esc(p.providerId)}">حذف</button>
                       </div>
                     </div>`;
@@ -6715,14 +6715,14 @@ async function initFavoritesPage() {
         const sNum = Number(fav.extra?.surahNumber) || inferSurahFromFaceId(fav.refId) || 2;
         const sName = meta.surahs[sNum - 1]?.shortName || 'البقرة';
         const ayahNum = Number(fav.extra?.ayah || fav.refId) || 1;
-        let openHref = '/index.html';
+        let openHref = '/Irtq/index.html';
         if (fav.type === 'ayah') {
           const pageParam = fav.extra?.page ? `&page=${fav.extra.page}` : '';
-          openHref = `/surah.html?surah=${sNum}${pageParam}&ayah=${ayahNum}`;
+          openHref = `/Irtq/surah.html?surah=${sNum}${pageParam}&ayah=${ayahNum}`;
         } else if (fav.type === 'face') {
-          openHref = `/tasmee3.html?surah=${sNum}&face=${encodeURIComponent(fav.refId)}`;
+          openHref = `/Irtq/tasmee3.html?surah=${sNum}&face=${encodeURIComponent(fav.refId)}`;
         } else if (fav.type === 'dhikr') {
-          openHref = `/adhkar-details.html?category=${encodeURIComponent(fav.extra?.categoryId || 'sabah')}`;
+          openHref = `/Irtq/adhkar-details.html?category=${encodeURIComponent(fav.extra?.categoryId || 'sabah')}`;
         }
 
         const typeLabel =
@@ -6920,8 +6920,8 @@ async function initNotesPage() {
             <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:2px;">
               ${formatDateAr(n.createdAt)}
               ${nSurahName ? ` · سورة ${esc(nSurahName)}` : ''}
-              ${n.ayahNumber ? ` · <a href="/surah.html?surah=${nSurah || 2}&ayah=${n.ayahNumber}" style="color:var(--green-primary);">الآية ${toArabicDigits(n.ayahNumber)}</a>` : ''}
-              ${n.faceNumber ? ` · <a href="/surah.html?surah=${nSurah || 2}&face=${n.faceNumber}" style="color:var(--green-primary);">الوجه ${toArabicDigits(n.faceNumber)}</a>` : ''}
+              ${n.ayahNumber ? ` · <a href="/Irtq/surah.html?surah=${nSurah || 2}&ayah=${n.ayahNumber}" style="color:var(--green-primary);">الآية ${toArabicDigits(n.ayahNumber)}</a>` : ''}
+              ${n.faceNumber ? ` · <a href="/Irtq/surah.html?surah=${nSurah || 2}&face=${n.faceNumber}" style="color:var(--green-primary);">الوجه ${toArabicDigits(n.faceNumber)}</a>` : ''}
             </div>
           </div>
           <div style="display:flex;gap:8px;">
@@ -7168,9 +7168,9 @@ async function initPrayersPage() {
           <div class="qibla-compass-ring" title="اتجاه الكعبة المشرفة">
             <span class="qibla-north-mark" aria-hidden="true">ش</span>
             <svg class="qibla-needle" viewBox="0 0 48 48" style="transform:rotate(${qibla.degrees}deg);" aria-hidden="true">
-              <polygon points="24,4 30,24 24,20 18,24" fill="#D49E32"/>
-              <polygon points="24,44 29,24 24,27 19,24" fill="#6E8277"/>
-              <circle cx="24" cy="24" r="3.2" fill="#147E54" stroke="#D49E32" stroke-width="1.5"/>
+              <polygon points="24,4 30,24 24,20 18,24" fill="#D49E32"/Irtq/>
+              <polygon points="24,44 29,24 24,27 19,24" fill="#6E8277"/Irtq/>
+              <circle cx="24" cy="24" r="3.2" fill="#147E54" stroke="#D49E32" stroke-width="1.5"/Irtq/>
             </svg>
           </div>
           <div>
@@ -7289,7 +7289,7 @@ async function initPrayersPage() {
             <h2 style="font-family:var(--font-quran);font-size:1.35rem;">سجل التزامك بالصلوات (آخر ٧ أيام)</h2>
             <p style="font-size:0.84rem;color:var(--text-secondary);">ثباتك اليومي على الصلوات الخمس يثمر بركةً في الحفظ والمراجعة</p>
           </div>
-          <a href="/achievements.html" class="btn btn-outline btn-sm">الإنجازات</a>
+          <a href="/Irtq/achievements.html" class="btn btn-outline btn-sm">الإنجازات</a>
         </div>
         <div class="prayer-history-strip">
           ${days
@@ -7334,7 +7334,7 @@ async function initPrayersPage() {
 
 /* ---------------- Browser Smart Notifications Scheduler ---------------- */
 
-async function triggerLocalBrowserNotification(title, body, targetUrl = '/index.html') {
+async function triggerLocalBrowserNotification(title, body, targetUrl = '/Irtq/index.html') {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   try {
@@ -7343,8 +7343,8 @@ async function triggerLocalBrowserNotification(title, body, targetUrl = '/index.
       if (reg && reg.showNotification) {
         await reg.showNotification(title, {
           body,
-          icon: '/assets/icons/pwa-192x192.png',
-          badge: '/assets/icons/pwa-192x192.png',
+          icon: '/Irtq/assets/icons/pwa-192x192.png',
+          badge: '/Irtq/assets/icons/pwa-192x192.png',
           dir: 'rtl',
           lang: 'ar',
           data: { url: targetUrl }
@@ -7354,7 +7354,7 @@ async function triggerLocalBrowserNotification(title, body, targetUrl = '/index.
     }
     const n = new Notification(title, {
       body,
-      icon: '/assets/icons/pwa-192x192.png',
+      icon: '/Irtq/assets/icons/pwa-192x192.png',
       dir: 'rtl',
       lang: 'ar'
     });
@@ -7408,7 +7408,7 @@ async function runSmartNotificationTick() {
         await triggerLocalBrowserNotification(
           `اقترب أذان ${smartCtx.nextPrayer.label}`,
           `يتبقى أقل من ٥ دقائق (${smartCtx.nextPrayer.formatted}) — ${smartCtx.location.city}`,
-          '/prayers.html'
+          '/Irtq/prayers.html'
         );
       }
     }
@@ -7429,7 +7429,7 @@ async function runSmartNotificationTick() {
         await triggerLocalBrowserNotification(
           `اليوم موعد التسميع الرسمي (${session.todayDayName})`,
           'خصّص دقائق لإتمام تسميع وردك (٣٣ مرة) في مقرأة ارتقِ.',
-          '/tasmee3.html'
+          '/Irtq/tasmee3.html'
         );
       }
     }
@@ -7442,7 +7442,7 @@ async function runSmartNotificationTick() {
         await triggerLocalBrowserNotification(
           'تذكير بمراجعة الحفظ',
           `لديك ${toArabicDigits(q.dueCount)} ${q.dueCount === 1 ? 'وجه مستحق' : 'أوجه مستحقة'} للمراجعة اليوم حتى يثبت الحفظ.`,
-          '/index.html#home-khatma-review-card'
+          '/Irtq/index.html#home-khatma-review-card'
         );
       }
     }
