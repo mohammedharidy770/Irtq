@@ -407,7 +407,7 @@ export function getSurahMutashabihat(surahNumber, ayahNumber = null) {
 export async function loadQuranMeta() {
   if (quranMetaCache) return quranMetaCache;
   if (!quranMetaPromise) {
-    quranMetaPromise = fetch('/data/quran-meta.json')
+    quranMetaPromise = fetch('/Irtq/data/quran-meta.json')
       .then((response) => {
         if (!response.ok) throw new Error('تعذر تحميل فهرس القرآن الكريم');
         return response.json();
@@ -428,7 +428,7 @@ export async function loadSurahBundle(surahNumber = 2) {
   if (surahBundleCache.has(num)) return surahBundleCache.get(num);
   if (surahBundleInFlight.has(num)) return surahBundleInFlight.get(num);
 
-  const p = fetch(`/data/surahs/${num}.json`)
+  const p = fetch(`/Irtq/data/surahs/${num}.json`)
     .then((response) => {
       if (!response.ok) throw new Error(`تعذر تحميل بيانات السورة رقم ${num}`);
       return response.json();
@@ -515,7 +515,7 @@ export async function loadMushafPageData(pageNumber = 2) {
 export async function loadQuranSearchIndex() {
   if (quranIndexCache) return quranIndexCache;
   if (!quranIndexPromise) {
-    quranIndexPromise = fetch('/data/quran-index.json')
+    quranIndexPromise = fetch('/Irtq/data/quran-index.json')
       .then((response) => {
         if (!response.ok) throw new Error('تعذر تحميل فهرس البحث القرآني');
         return response.json();
@@ -534,7 +534,7 @@ export async function loadQuranSearchIndex() {
 export async function loadQuranData() {
   if (quranCache) return quranCache;
   try {
-    const response = await fetch('/data/quran.json');
+    const response = await fetch('/Irtq/data/quran.json');
     if (response.ok) {
       quranCache = await response.json();
       return quranCache;
@@ -549,7 +549,7 @@ export async function loadQuranData() {
 
 export async function loadTafsirData() {
   if (tafsirCache) return tafsirCache;
-  const response = await fetch('/data/tafsir.json');
+  const response = await fetch('/Irtq/data/tafsir.json');
   if (!response.ok) {
     throw new Error('تعذر تحميل بيانات التفسير');
   }
@@ -560,7 +560,7 @@ export async function loadTafsirData() {
 export async function loadAdhkarData() {
   if (adhkarCache) return adhkarCache;
   if (!adhkarPromise) {
-    adhkarPromise = fetch('/data/adhkar.json')
+    adhkarPromise = fetch('/Irtq/data/adhkar.json')
       .then((response) => {
         if (!response.ok) throw new Error('تعذر تحميل بيانات الأذكار');
         return response.json();

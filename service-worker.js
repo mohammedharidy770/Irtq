@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maqraa-artaqi-v15';
+const CACHE_NAME = 'maqraa-artaqi-v16';
 const OFFLINE_AUDIO_CACHE_NAME = 'maqraa-audio-offline-v1';
 
 const CORE_ASSETS = [
@@ -44,7 +44,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== OFFLINE_AUDIO_CACHE_NAME)
+          .filter((key) => key.startsWith('maqraa-artaqi-') && key !== CACHE_NAME && key !== OFFLINE_AUDIO_CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
