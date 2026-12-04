@@ -1,4 +1,4 @@
-const CACHE_NAME = 'maqraa-artaqi-v16';
+const CACHE_NAME = 'maqraa-artaqi-v17';
 const OFFLINE_AUDIO_CACHE_NAME = 'maqraa-audio-offline-v1';
 
 const CORE_ASSETS = [

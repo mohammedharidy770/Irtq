@@ -3,14 +3,14 @@
  * مقرأة ارتقِ — يدعم المصحف الشريف كاملًا (١١٤ سورة · ٦٠٤ صفحات) مع التوافق الكامل مع بيانات سورة البقرة السابقة
  */
 
-import { initializeApp } from 'firebase/app';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
   onAuthStateChanged
-} from 'firebase/auth';
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   getFirestore,
   doc,
@@ -24,7 +24,7 @@ import {
   where,
   onSnapshot,
   serverTimestamp
-} from 'firebase/firestore';
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 import { TASMEE3_TARGET } from './data.js';
 
