@@ -1,32 +1,32 @@
-const CACHE_NAME = 'maqraa-artaqi-v14';
+const CACHE_NAME = 'maqraa-artaqi-v15';
 const OFFLINE_AUDIO_CACHE_NAME = 'maqraa-audio-offline-v1';
 
 const CORE_ASSETS = [
-  '/',
-  '/index.html',
-  '/surah.html',
-  '/prayers.html',
-  '/tasmee3.html',
-  '/adhkar.html',
-  '/adhkar-details.html',
-  '/achievements.html',
-  '/settings.html',
-  '/favorites.html',
-  '/notes.html',
-  '/css/style.css',
-  '/js/app.js',
-  '/js/data.js',
-  '/js/prayers.js',
-  '/js/storage.js',
-  '/data/quran-meta.json',
-  '/data/surahs/1.json',
-  '/data/surahs/2.json',
-  '/data/adhkar.json',
-  '/manifest.json',
-  '/assets/icons/icon.svg',
-  '/assets/icons/pwa-192x192.png',
-  '/assets/icons/pwa-512x512.png',
-  '/assets/icons/apple-touch-icon.png'
+  '/Irtq/',
+  '/Irtq/index.html',
+  '/Irtq/surah.html',
+  '/Irtq/prayers.html',
+  '/Irtq/tasmee3.html',
+  '/Irtq/adhkar.html',
+  '/Irtq/adhkar-details.html',
+  '/Irtq/achievements.html',
+  '/Irtq/settings.html',
+  '/Irtq/favorites.html',
+  '/Irtq/notes.html',
+  '/Irtq/css/style.css',
+  '/Irtq/js/app.js',
+  '/Irtq/js/data.js',
+  '/Irtq/js/prayers.js',
+  '/Irtq/js/storage.js',
+  '/Irtq/data/quran-meta.json',
+  '/Irtq/data/surahs/1.json',
+  '/Irtq/data/surahs/2.json',
+  '/Irtq/data/adhkar.json',
+  '/Irtq/manifest.json',
+  '/Irtq/assets/icons/icon.svg',
+  '/Irtq/assets/icons/pwa-192x192.png',
+  '/Irtq/assets/icons/pwa-512x512.png',
+  '/Irtq/assets/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // Skip backend API routes
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname.startsWith('/Irtq/api/')) {
     return;
   }
 
@@ -139,7 +139,7 @@ self.addEventListener('fetch', (event) => {
   // Same-origin requests
   if (url.origin === self.location.origin) {
     // Immutable Quran & Adhkar JSON data + icons: Cache First for instant loads
-    if (url.pathname.startsWith('/data/') || url.pathname.startsWith('/assets/')) {
+    if (url.pathname.startsWith('/Irtq/data/') || url.pathname.startsWith('/Irtq/assets/')) {
       event.respondWith(
         caches.match(request).then((cached) => {
           if (cached) return cached;
@@ -160,7 +160,7 @@ self.addEventListener('fetch', (event) => {
     // HTML, CSS, JS, Manifest: Network first, fallback to cache
     if (
       request.mode === 'navigate' ||
-      url.pathname === '/' ||
+      url.pathname === '/Irtq/' ||
       url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.css') ||
       url.pathname.endsWith('.js') ||
@@ -178,7 +178,7 @@ self.addEventListener('fetch', (event) => {
           .catch(() =>
             caches.match(request).then((c) => {
               if (c) return c;
-              if (request.mode === 'navigate') return caches.match('/index.html');
+              if (request.mode === 'navigate') return caches.match('/Irtq/index.html');
               return new Response('', { status: 503, statusText: 'Offline' });
             })
           )
@@ -206,7 +206,7 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification?.data?.url || '/index.html';
+  const targetUrl = event.notification?.data?.url || '/Irtq/index.html';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
       for (const client of clientsList) {
