@@ -95,7 +95,12 @@ export const DEFAULT_SETTINGS = {
   notifyGoal: true,
   notifyAdhkar: true,
   notificationsEnabled: false,
-  prayerLocation: null
+  prayerLocation: null,
+  khatmaDailyPages: 2,
+  khatmaCompletedPages: 0,
+  khatmaTodayDate: '',
+  khatmaTodayPages: 0,
+  khatmaNumber: 1
 };
 
 export const DEFAULT_DAILY_ROUTINE = {
@@ -370,7 +375,7 @@ function buildFaceCloudPayload(face) {
     endAyah: Math.max(1, Math.min(286, Number(face.endAyah) || 1)),
     ayahCount: Math.max(1, Math.min(286, Number(face.ayahCount) || 1)),
     target: Math.max(1, Math.min(500, Number(face.target) || TASMEE3_TARGET)),
-    count: Math.max(0, Number(face.count) || 0),
+    count: Math.min(100000, Math.max(0, Number(face.count) || 0)),
     isCustom: Boolean(face.isCustom),
     history: Array.isArray(face.history) ? face.history.slice(-500) : [],
     logs: Array.isArray(face.logs) ? face.logs.slice(0, 200) : []
@@ -461,6 +466,9 @@ function attachRealtimeCloudListeners(uid) {
         for (const change of snapshot.docChanges()) {
           const raw = change.doc.data();
           const clean = stripServerTimestamp(raw);
+          if (colCfg.idField && !clean[colCfg.idField]) {
+            clean[colCfg.idField] = change.doc.id;
+          }
           if (change.type === 'removed') {
             await idbDelete(colCfg.store, change.doc.id);
             changed = true;
@@ -502,8 +510,15 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
     } else {
       const data = userSnap.data();
       if (data.settings && typeof data.settings === 'object') {
-        const merged = { ...DEFAULT_SETTINGS, ...data.settings };
-        localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(merged));
+        const localCurrent = getSettings();
+        const localTs = Date.parse(localCurrent.settingsUpdatedAt || '') || 0;
+        const cloudTs = Date.parse(data.settings.settingsUpdatedAt || '') || 0;
+        if (!localTs || cloudTs >= localTs) {
+          const merged = { ...DEFAULT_SETTINGS, ...data.settings };
+          localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(merged));
+        } else {
+          bgCloudSync(pushProfileToCloud({ settings: localCurrent }));
+        }
       }
       if (data.lastRead && typeof data.lastRead === 'object') {
         localStorage.setItem(LS_KEYS.LAST_READ, JSON.stringify(data.lastRead));
@@ -534,7 +549,9 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
 
       const cloudMap = new Map();
       snap.forEach((docSnap) => {
-        cloudMap.set(docSnap.id, stripServerTimestamp(docSnap.data()));
+        const clean = stripServerTimestamp(docSnap.data());
+        if (keyField && !clean[keyField]) clean[keyField] = docSnap.id;
+        cloudMap.set(docSnap.id, clean);
       });
 
       const localItems = await idbGetAll(storeName);
@@ -591,9 +608,9 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
     await mergeSubcollection('routine', 'activity', 'date', buildRoutineCloudPayload);
     await mergeSubcollection('favorites', 'favorites', 'id', (item) => ({
       id: sanitizeId(item.id),
-      type: item.type,
+      type: ['ayah', 'face', 'dhikr'].includes(item.type) ? item.type : 'ayah',
       refId: String(item.refId || '').slice(0, 64),
-      title: String(item.title || '').slice(0, 160),
+      title: String(item.title || 'عنصر مفضل').slice(0, 160),
       subtitle: String(item.subtitle || '').slice(0, 300),
       extra: item.extra && typeof item.extra === 'object' ? item.extra : {},
       createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 64)
@@ -615,7 +632,7 @@ export async function syncWithCloudOnLogin({ preferLocal = false } = {}) {
     await mergeSubcollection('notes', 'notes', 'id', (item) => ({
       id: sanitizeId(item.id),
       title: String(item.title || 'ملاحظة قرآنية').slice(0, 160),
-      content: String(item.content || '').slice(0, 4000),
+      content: String(item.content || '—').slice(0, 4000),
       surahNumber: item.surahNumber ? Math.max(1, Math.min(114, Number(item.surahNumber))) : null,
       ayahNumber: item.ayahNumber ? Math.max(1, Math.min(286, Number(item.ayahNumber))) : null,
       faceNumber:
@@ -683,7 +700,11 @@ export function getSettings() {
 }
 
 export function saveSettings(partial) {
-  const merged = { ...getSettings(), ...partial };
+  const merged = {
+    ...getSettings(),
+    ...partial,
+    settingsUpdatedAt: new Date().toISOString()
+  };
   try {
     localStorage.setItem(LS_KEYS.SETTINGS, JSON.stringify(merged));
   } catch {
@@ -732,25 +753,27 @@ export function saveLastRead({ surahNumber = 2, ayah, globalNumber = null, face,
 export function getLastAudio() {
   try {
     const raw = localStorage.getItem(LS_KEYS.LAST_AUDIO);
-    if (!raw) return { surahNumber: 2, ayah: 1, position: 0, updatedAt: null };
+    if (!raw) return { surahNumber: 2, ayah: 1, position: 0, providerId: null, updatedAt: null };
     const parsed = JSON.parse(raw);
     return {
       surahNumber: Math.max(1, Math.min(114, Number(parsed.surahNumber) || 2)),
       ayah: Math.max(1, Number(parsed.ayah) || 1),
       globalNumber: parsed.globalNumber ? Number(parsed.globalNumber) : null,
+      providerId: parsed.providerId || null,
       position: Number(parsed.position) || 0,
       updatedAt: parsed.updatedAt || null
     };
   } catch {
-    return { surahNumber: 2, ayah: 1, position: 0, updatedAt: null };
+    return { surahNumber: 2, ayah: 1, position: 0, providerId: null, updatedAt: null };
   }
 }
 
-export function saveLastAudio({ surahNumber = 2, ayah, globalNumber = null, position }) {
+export function saveLastAudio({ surahNumber = 2, ayah, globalNumber = null, providerId = null, position }) {
   const payload = {
     surahNumber: Math.max(1, Math.min(114, Number(surahNumber) || 2)),
     ayah: Math.max(1, Number(ayah) || 1),
     globalNumber: globalNumber ? Number(globalNumber) : null,
+    providerId: providerId || null,
     position: Number(position) || 0,
     updatedAt: new Date().toISOString()
   };
@@ -938,7 +961,7 @@ export async function logActivity({
 
 export async function getAllActivity() {
   const list = await idbGetAll('activity');
-  return list.sort((a, b) => a.date.localeCompare(b.date));
+  return [...list].sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')));
 }
 
 export async function getLastActivityMeta() {
@@ -1138,6 +1161,231 @@ export async function updateFaceDetails(faceId, { title, surahNumber, startAyah,
   return face;
 }
 
+export async function markFaceReviewed(faceId) {
+  const face = await idbGet('faces', faceId);
+  if (!face) throw new Error('الوجه غير موجود');
+
+  const now = new Date().toISOString();
+  face.logs = Array.isArray(face.logs) ? face.logs : [];
+  face.logs.unshift({
+    timestamp: now,
+    countAfter: face.count || 0,
+    reviewed: true
+  });
+  if (face.logs.length > 200) face.logs.length = 200;
+  face.updatedAt = now;
+
+  await idbPut('faces', face);
+  bgCloudSync(pushDocToCloud('faces', face.id, buildFaceCloudPayload(face)));
+  await logActivity({
+    quranDelta: 1,
+    label: `مراجعة: ${face.title}`
+  });
+  return face;
+}
+
+/* ---------------- Khatma Plan & Offline Audio Cache ---------------- */
+
+export function getNormalizedKhatmaSettings(settingsInput = null) {
+  const s = settingsInput || getSettings();
+  const todayKey = getTodayDateKey();
+  const isToday = s.khatmaTodayDate === todayKey;
+  return {
+    dailyTargetPages: Math.max(1, Math.min(40, Number(s.khatmaDailyPages) || 2)),
+    pagesDone: Math.max(0, Math.min(604, Number(s.khatmaCompletedPages) || 0)),
+    todayPagesDone: isToday ? Math.max(0, Number(s.khatmaTodayPages) || 0) : 0,
+    khatmaNumber: Math.max(1, Number(s.khatmaNumber) || 1)
+  };
+}
+
+export async function logKhatmaPagesDelta(deltaPages = 1) {
+  const s = getSettings();
+  const todayKey = getTodayDateKey();
+  const prev = getNormalizedKhatmaSettings(s);
+  const delta = Number(deltaPages) || 0;
+  const nextDone = Math.max(0, Math.min(604, prev.pagesDone + delta));
+  const nextToday = Math.max(0, prev.todayPagesDone + delta);
+
+  const updated = saveSettings({
+    khatmaCompletedPages: nextDone,
+    khatmaTodayDate: todayKey,
+    khatmaTodayPages: nextToday
+  });
+  await logActivity({
+    quranDelta: delta > 0 ? 1 : 0,
+    label: delta > 0 ? `ورد الختمة: صفحة ${nextDone} من ٦٠٤` : `تعديل ورد الختمة (${nextDone}/٦٠٤)`,
+    autoRoutineFlags: delta > 0 ? { tilawahDone: true } : {}
+  });
+  return updated;
+}
+
+export function startNextKhatmaCycle() {
+  const s = getSettings();
+  const prevNum = Math.max(1, Number(s.khatmaNumber) || 1);
+  return saveSettings({
+    khatmaCompletedPages: 0,
+    khatmaTodayDate: getTodayDateKey(),
+    khatmaTodayPages: 0,
+    khatmaNumber: prevNum + 1
+  });
+}
+
+export const OFFLINE_AUDIO_CACHE_NAME = 'maqraa-audio-offline-v1';
+const OFFLINE_AUDIO_LS_KEY = 'artaqi_offline_audio_packs';
+
+function readOfflineAudioIndex() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_AUDIO_LS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOfflineAudioIndex(mapObj) {
+  try {
+    localStorage.setItem(OFFLINE_AUDIO_LS_KEY, JSON.stringify(mapObj));
+  } catch {
+    // ignore storage quota warning
+  }
+}
+
+export function getOfflinePackKey(surahNumber, providerId) {
+  return `${String(providerId || 'islamic_network')}:s${Number(surahNumber) || 1}`;
+}
+
+export function listOfflineAudioPacks() {
+  const idx = readOfflineAudioIndex();
+  return Object.values(idx).sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+}
+
+export async function isSurahAudioOffline(surahNumber, providerId) {
+  const key = getOfflinePackKey(surahNumber, providerId);
+  const idx = readOfflineAudioIndex();
+  const rec = idx[key];
+  if (!rec || !Array.isArray(rec.urls) || !rec.urls.length) return false;
+  if (typeof caches === 'undefined') return false;
+  try {
+    const cache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
+    const firstMatch = await cache.match(rec.urls[0]);
+    if (!firstMatch) {
+      delete idx[key];
+      writeOfflineAudioIndex(idx);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function downloadSurahAudioOffline({
+  surahNumber,
+  surahName,
+  providerId,
+  reciterName,
+  urls = [],
+  onProgress = null,
+  signal = null
+}) {
+  if (typeof caches === 'undefined') {
+    throw new Error('المتصفح الحالي لا يدعم التخزين الصوتي بدون إنترنت');
+  }
+  const cleanUrls = Array.from(new Set(urls.filter(Boolean)));
+  if (!cleanUrls.length) {
+    throw new Error('لا توجد ملفات صوتية متاحة للتنزيل');
+  }
+
+  try {
+    await navigator.storage?.persist?.();
+  } catch {
+    // non-fatal
+  }
+
+  const cache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
+  let totalBytes = 0;
+  let completed = 0;
+
+  for (const url of cleanUrls) {
+    if (signal?.aborted) {
+      throw new DOMException('تم إلغاء التنزيل', 'AbortError');
+    }
+    const existing = await cache.match(url);
+    if (existing) {
+      const lenHeader = Number(existing.headers.get('Content-Length'));
+      totalBytes += Number.isFinite(lenHeader) && lenHeader > 0 ? lenHeader : (await existing.clone().blob()).size;
+      completed += 1;
+      onProgress?.({ completed, total: cleanUrls.length, bytes: totalBytes });
+      continue;
+    }
+
+    const res = await fetch(url, { mode: 'cors', signal });
+    if (!res.ok) {
+      throw new Error(`تعذر تنزيل المقطع (${res.status})`);
+    }
+    const blob = await res.blob();
+    totalBytes += blob.size;
+    const headers = new Headers({
+      'Content-Type': res.headers.get('Content-Type') || 'audio/mpeg',
+      'Content-Length': String(blob.size),
+      'Accept-Ranges': 'bytes'
+    });
+    await cache.put(url, new Response(blob, { status: 200, statusText: 'OK', headers }));
+    completed += 1;
+    onProgress?.({ completed, total: cleanUrls.length, bytes: totalBytes });
+  }
+
+  const idx = readOfflineAudioIndex();
+  const key = getOfflinePackKey(surahNumber, providerId);
+  idx[key] = {
+    key,
+    surahNumber: Number(surahNumber),
+    surahName: String(surahName || `سورة ${surahNumber}`),
+    providerId: String(providerId),
+    reciterName: String(reciterName || providerId),
+    urls: cleanUrls,
+    fileCount: cleanUrls.length,
+    totalBytes,
+    savedAt: new Date().toISOString()
+  };
+  writeOfflineAudioIndex(idx);
+  return idx[key];
+}
+
+export async function removeOfflineAudioPack(surahNumber, providerId) {
+  const key = getOfflinePackKey(surahNumber, providerId);
+  const idx = readOfflineAudioIndex();
+  const rec = idx[key];
+  if (rec && Array.isArray(rec.urls) && typeof caches !== 'undefined') {
+    const cache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
+    // Only delete URLs not referenced by any other pack
+    const otherUrls = new Set();
+    for (const [k, v] of Object.entries(idx)) {
+      if (k !== key && Array.isArray(v?.urls)) {
+        v.urls.forEach((u) => otherUrls.add(u));
+      }
+    }
+    await Promise.all(
+      rec.urls
+        .filter((u) => !otherUrls.has(u))
+        .map((u) => cache.delete(u).catch(() => false))
+    );
+  }
+  delete idx[key];
+  writeOfflineAudioIndex(idx);
+  return true;
+}
+
+export async function clearAllOfflineAudio() {
+  if (typeof caches !== 'undefined') {
+    await caches.delete(OFFLINE_AUDIO_CACHE_NAME).catch(() => false);
+  }
+  writeOfflineAudioIndex({});
+  return true;
+}
+
 /* ---------------- Adhkar Progress ---------------- */
 
 export async function getAdhkarCategoryProgress(category) {
@@ -1265,9 +1513,9 @@ export async function toggleFavorite(item) {
   bgCloudSync(
     pushDocToCloud('favorites', record.id, {
       id: sanitizeId(record.id),
-      type: record.type,
+      type: ['ayah', 'face', 'dhikr'].includes(record.type) ? record.type : 'ayah',
       refId: String(record.refId || '').slice(0, 64),
-      title: String(record.title || '').slice(0, 160),
+      title: String(record.title || 'عنصر مفضل').slice(0, 160),
       subtitle: String(record.subtitle || '').slice(0, 300),
       extra: record.extra && typeof record.extra === 'object' ? record.extra : {},
       createdAt: String(record.createdAt).slice(0, 64)
@@ -1333,7 +1581,7 @@ export async function saveNote({ id, title, content, surahNumber = null, ayahNum
   const note = {
     id: noteId,
     title: (title || '').trim().slice(0, 160) || 'ملاحظة قرآنية',
-    content: (content || '').trim().slice(0, 4000),
+    content: (content || '').trim().slice(0, 4000) || '—',
     surahNumber: parsedSurah,
     ayahNumber: ayahNumber ? Math.max(1, Math.min(286, Number(ayahNumber))) : null,
     faceNumber:

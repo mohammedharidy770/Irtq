@@ -10,9 +10,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   OFFICIAL_TASMEE3_DAYS,
   TASMEE3_TARGET,
+  computeKhatmaPlanSummary,
+  computeSpacedRepetitionQueue,
   evaluateBadges,
+  getAudioProviderMeta,
   getAyahAudioUrl,
+  getAyahAudioUrlsWithFallbacks,
   getNextOfficialTasmee3Session,
+  getSurahAudioUrls,
   getSurahMutashabihat,
   getTasmee3Rank,
   getVocabularyForAyah,
@@ -29,10 +34,12 @@ import {
 import {
   buildBookmarkId,
   buildStandardFaceId,
+  clearAllOfflineAudio,
   computeUserStats,
   createCustomFace,
   createLocalBackupSnapshot,
   deleteNote,
+  downloadSurahAudioOffline,
   ensureFacesInitialized,
   exportAllData,
   getAdhkarCategoryProgress,
@@ -51,14 +58,20 @@ import {
   getLastAudio,
   getLastRead,
   getLocalBackupInfo,
+  getNormalizedKhatmaSettings,
   getOnboardingDone,
   getSettings,
   importAllData,
   inferSurahFromFaceId,
   isFavorite,
+  isSurahAudioOffline,
+  listOfflineAudioPacks,
   logActivity,
+  logKhatmaPagesDelta,
+  markFaceReviewed,
   recordTasmee3,
   removeFavorite,
+  removeOfflineAudioPack,
   resetAdhkarCategory,
   resetAllAppData,
   resetFaceTasmee3,
@@ -73,6 +86,7 @@ import {
   setOnboardingDone,
   signInWithGoogle,
   signOutUser,
+  startNextKhatmaCycle,
   subscribeAuthState,
   syncWithCloudOnLogin,
   tapDhikrItem,
@@ -108,9 +122,46 @@ const state = {
   confirmCallback: null,
   authUser: null,
   isSyncing: false,
-  aiHistory: [],
-  refreshPageFn: null
+  refreshPageFn: null,
+  pageCleanups: [],
+  pageAbortController: null
 };
+
+function getPageSignal() {
+  if (!state.pageAbortController) {
+    state.pageAbortController = new AbortController();
+  }
+  return state.pageAbortController.signal;
+}
+
+function registerPageCleanup(fn) {
+  if (typeof fn === 'function') {
+    state.pageCleanups.push(fn);
+  }
+}
+
+function cleanupCurrentPage() {
+  clearActivePrayerCountdown();
+  state.refreshPageFn = null;
+  const cleanups = state.pageCleanups.splice(0);
+  for (const fn of cleanups) {
+    try {
+      fn();
+    } catch {
+      // ignore cleanup error
+    }
+  }
+  if (state.pageAbortController) {
+    try {
+      state.pageAbortController.abort();
+    } catch {
+      // ignore
+    }
+    state.pageAbortController = null;
+  }
+  document.querySelectorAll('.modal-backdrop.is-open').forEach((m) => closeModal(m.id));
+  document.body.classList.remove('calm-reading');
+}
 
 const _vec3 = new THREE.Vector3();
 const _mat4 = new THREE.Matrix4();
@@ -151,8 +202,8 @@ export function showToast(message, type = 'info') {
   const toast = document.createElement('div');
   toast.className = 'toast-item';
   toast.setAttribute('role', 'status');
-  const icon = type === 'success' ? '✓' : type === 'error' ? '!' : '✦';
-  toast.innerHTML = `<span>${icon} ${esc(message)}</span>`;
+  const icon = type === 'success' ? '✓' : type === 'error' ? '!' : '';
+  toast.innerHTML = `<span>${icon ? `${icon} ` : ''}${esc(message)}</span>`;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.opacity = '0';
@@ -187,44 +238,6 @@ function clearActivePrayerCountdown() {
     clearInterval(activePrayerCountdownTimer);
     activePrayerCountdownTimer = null;
   }
-}
-
-function triggerGoldenCelebration(anchorEl = null) {
-  if (state.settings.animations === false) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  let originX = window.innerWidth / 2;
-  let originY = window.innerHeight / 2;
-  if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function' && document.body.contains(anchorEl)) {
-    const r = anchorEl.getBoundingClientRect();
-    if (r.width > 0 || r.height > 0) {
-      originX = r.left + r.width / 2;
-      originY = r.top + r.height / 2;
-    }
-  }
-
-  const layer = document.createElement('div');
-  layer.className = 'celebration-layer';
-  layer.setAttribute('aria-hidden', 'true');
-
-  const total = 16;
-  for (let i = 0; i < total; i++) {
-    const spark = document.createElement('span');
-    spark.className = i % 3 === 0 ? 'celebration-spark is-emerald' : 'celebration-spark';
-    const angle = (Math.PI * 2 * i) / total + (i % 2 ? 0.14 : -0.14);
-    const dist = 54 + (i % 4) * 24;
-    const dx = Math.round(Math.cos(angle) * dist);
-    const dy = Math.round(Math.sin(angle) * dist - 14);
-    spark.style.left = `${Math.round(originX)}px`;
-    spark.style.top = `${Math.round(originY)}px`;
-    spark.style.setProperty('--dx', `${dx}px`);
-    spark.style.setProperty('--dy', `${dy}px`);
-    spark.style.animationDelay = `${(i % 4) * 28}ms`;
-    layer.appendChild(spark);
-  }
-
-  document.body.appendChild(layer);
-  setTimeout(() => layer.remove(), 920);
 }
 
 let modalDragBound = false;
@@ -313,6 +326,7 @@ function askConfirm(title, message, onConfirm) {
     modal = document.createElement('div');
     modal.id = 'global-confirm-modal';
     modal.className = 'modal-backdrop';
+    modal.dataset.globalModal = 'true';
     modal.innerHTML = `
       <div class="modal-sheet" role="dialog" aria-modal="true">
         <div class="modal-header">
@@ -408,6 +422,7 @@ function enhanceCustomSelect(selectEl) {
   const isCompact = selectEl.style.minHeight === '36px' || selectEl.closest('.audio-player-dock');
   wrap.className = `custom-select ${isCompact ? 'is-compact' : ''}`;
   if (selectEl.style.maxWidth) wrap.style.maxWidth = selectEl.style.maxWidth;
+  if (selectEl.style.width) wrap.style.width = selectEl.style.width;
 
   selectEl.parentNode.insertBefore(wrap, selectEl);
   wrap.appendChild(selectEl);
@@ -516,7 +531,7 @@ function enhanceCustomSelect(selectEl) {
       renderMenu();
       const rect = trigger.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
-      wrap.classList.toggle('is-up', spaceBelow < 240 && rect.top > 240);
+      wrap.classList.toggle('is-up', spaceBelow < 250 && rect.top > spaceBelow);
       wrap.classList.add('is-open');
       trigger.setAttribute('aria-expanded', 'true');
       const selectedBtn = menu.querySelector('.is-selected');
@@ -1524,7 +1539,7 @@ function updateOfflineBanner() {
     banner.id = 'offline-indicator';
     banner.className = 'offline-indicator';
     banner.setAttribute('role', 'status');
-    banner.innerHTML = '<span>⚡ أنت الآن دون اتصال — تقدمك محفوظ محليًا وسيتزامن تلقائيًا</span>';
+    banner.innerHTML = '<span>وضع عدم الاتصال — التقدم محفوظ محليًا وسيتزامن تلقائيًا</span>';
     document.body.appendChild(banner);
   }
   banner.classList.toggle('is-visible', !navigator.onLine);
@@ -1569,6 +1584,7 @@ function openPWAInstallModal() {
     modal = document.createElement('div');
     modal.id = 'pwa-install-modal';
     modal.className = 'modal-backdrop';
+    modal.dataset.globalModal = 'true';
     modal.innerHTML = `
       <div class="modal-sheet" role="dialog" aria-modal="true">
         <div class="modal-header">
@@ -1681,6 +1697,7 @@ function openAuthModal() {
     modal = document.createElement('div');
     modal.id = 'auth-modal';
     modal.className = 'modal-backdrop';
+    modal.dataset.globalModal = 'true';
     modal.innerHTML = `
       <div class="modal-sheet" role="dialog" aria-modal="true">
         <div class="modal-header">
@@ -1702,7 +1719,7 @@ function openAuthModal() {
           <div>
             <div style="font-weight:700;font-size:1.02rem;">${esc(user.displayName || 'مستخدم مقرأة ارتقِ')}</div>
             <div style="font-size:0.84rem;color:var(--text-secondary);">${esc(user.email || '')}</div>
-            <div style="font-size:0.8rem;color:var(--green-light);margin-top:3px;">● المزامنة السحابية مفعلة تلقائيًا</div>
+            <div style="font-size:0.8rem;color:var(--green-text);margin-top:3px;">● المزامنة السحابية مفعلة تلقائيًا</div>
           </div>
         </div>
         <p style="font-size:0.9rem;color:var(--text-secondary);line-height:1.8;margin-bottom:16px;">
@@ -1733,7 +1750,7 @@ function openAuthModal() {
           سجّل دخولك لحفظ تقدمك في الحفظ والتسميع والأذكار والروتين اليومي في السحابة، ومتابعة وردك من الهاتف أو الكمبيوتر دون فقدان أي بيانات.
         </p>
         <div style="padding:12px 14px;background:var(--bg-secondary);border-radius:12px;border:1px solid var(--border-color);font-size:0.86rem;color:var(--text-secondary);margin-bottom:16px;line-height:1.75;">
-          ✓ دمج ذكي للتقدم الحالي المسجل على جهازك<br/>
+          ✓ مزامنة التقدم المسجل على جهازك<br/>
           ✓ تحديث فوري بين الجوال والحاسوب<br/>
           ✓ يعمل حتى عند انقطاع الإنترنت ثم يزامن لاحقًا
         </div>
@@ -1744,200 +1761,6 @@ function openAuthModal() {
     }
   }
   openModal('auth-modal');
-}
-
-/* ---------------- Lightweight AI Guide Widget (مرشد ارتقِ) ---------------- */
-
-const AI_PAGE_WELCOME = {
-  home: 'أهلاً بك في الصفحة الرئيسية! هنا تتابع سورتك ووجهك الحاليين، وتتابع الصلوات الخمس والمواقيت، والروتين الذكي للحفظ والعبادة.',
-  surah: 'أهلاً بك في المصحف الشريف كاملًا! يمكنك اختيار أي سورة من السور الـ ١١٤ أو جزء أو صفحة (٦٠٤ صفحات)، والتنقل بالسحب على الهاتف، وتجربة مظهر الورق العثماني الدافئ.',
-  prayers: 'أهلاً بك في صفحة مواقيت وتتبّع الصلاة! هنا تسجّل الصلوات الخمس يوميًا، وتحدد موقعك بالـ GPS أو المدينة لحساب المواقيت بدقة، وتعرف اتجاه القبلة والذكر المناسب للوقت الحالي.',
-  tasmee3: 'أهلاً بك في صفحة التسميع! اختر أي سورة ثم اضغط لتسجيل كل مرة حتى تصل لـ ٣٣ مرة وتواصل بعدها بلا سقف لترسيخ الحفظ.',
-  adhkar: 'أهلاً بك في قسم الأذكار اليومية! اختر أذكار الصباح أو المساء أو النوم وتابع إنجازك اليومي.',
-  'adhkar-details': 'اضغط على زر الذكر لتقليل العداد تلقائيًا، وعند الإتمام يكتمل في روتينك اليومي.',
-  achievements: 'هنا ترى إحصائياتك الحقيقية في حفظ المصحف الشريف (٦٠٤ صفحات) والسورة النشطة، وأيام المداومة والصلوات والشارات.',
-  favorites: 'هنا تجمع آياتك من أي سورة وأوجهك وأذكارك المفضلة للوصول السريع.',
-  notes: 'هنا تدون خواطر التدبر وتنبيهات التجويد وتربطها بأي سورة وآية ووجه.',
-  settings: 'من هنا تسجّل دخولك للمزامنة السحابية، وتخصص الخط والمظهر (الليلي، النهاري، الورق العثماني)، وتثبت التطبيق على هاتفك.'
-};
-
-function initAIGuideWidget() {
-  const pageKey = document.body.dataset.page || 'home';
-  const inlineSurahBtn = document.getElementById('surah-ai-guide-btn');
-  if (inlineSurahBtn) {
-    inlineSurahBtn.addEventListener('click', () => openAIGuideModal());
-  }
-
-  if (pageKey === 'surah') {
-    return;
-  }
-
-  if (!document.getElementById('ai-guide-fab')) {
-    const fab = document.createElement('button');
-    fab.type = 'button';
-    fab.id = 'ai-guide-fab';
-    fab.className = 'ai-guide-fab';
-    fab.setAttribute('aria-label', 'مرشد ارتقِ الذكي للمساعدة');
-    fab.innerHTML = '<span>✦</span><span>مرشد ارتقِ</span>';
-    document.body.appendChild(fab);
-    fab.addEventListener('click', () => openAIGuideModal());
-  }
-
-  if (!document.getElementById('ai-welcome-bubble') && !getOnboardingDone()) {
-    const bubble = document.createElement('div');
-    bubble.id = 'ai-welcome-bubble';
-    bubble.className = 'ai-welcome-bubble';
-    bubble.innerHTML = `
-      <div style="font-weight:700;color:var(--gold);font-size:0.95rem;">أول مرة في مَقْرَأَةُ ارْتَقِ؟</div>
-      <div style="font-size:0.84rem;color:var(--text-secondary);line-height:1.7;">
-        أنا <strong>مرشد ارتقِ الذكي</strong>، أستطيع شرح الموقع وروتين الحفظ لك في ثوانٍ!
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" id="ai-welcome-open-btn" style="flex:1;">اشرح لي الموقع</button>
-        <button type="button" class="btn btn-outline btn-sm" id="ai-welcome-dismiss-btn">فهمت ✓</button>
-      </div>`;
-    document.body.appendChild(bubble);
-
-    setTimeout(() => {
-      if (!getOnboardingDone()) bubble.classList.add('is-open');
-    }, 650);
-
-    document.getElementById('ai-welcome-open-btn')?.addEventListener('click', () => {
-      setOnboardingDone(true);
-      bubble.classList.remove('is-open');
-      openAIGuideModal('اشرح لي فكرة الموقع وكيف أبدأ في أول يوم لي باختصار');
-    });
-
-    document.getElementById('ai-welcome-dismiss-btn')?.addEventListener('click', () => {
-      setOnboardingDone(true);
-      bubble.classList.remove('is-open');
-    });
-  }
-}
-
-function buildLocalAIGuideFallback(questionText, pageKey) {
-  const q = normalizeArabic(questionText);
-  if (q.includes('صلا') || q.includes('مواقيت') || q.includes('قبل') || q.includes('موقع') || q.includes('فجر') || q.includes('ظهر') || q.includes('عصر') || q.includes('مغرب') || q.includes('عشاء')) {
-    return 'في صفحة «مواقيت وتتبع الصلاة» يمكنك تسجيل الصلوات الخمس يوميًا، وتحديد موقعك تلقائيًا عبر الـ GPS أو اختيار مدينتك وطريقة الحساب لمعرفة المواقيت الدقيقة واتجاه القبلة، كما يقترح النظام الذكي عليك أذكار الصباح بعد الفجر وأذكار المساء بعد العصر تلقائيًا.';
-  }
-  if (q.includes('33') || q.includes('٣٣') || q.includes('تسميع') || q.includes('عداد')) {
-    return 'في صفحة التسميع، اختر أي سورة من القرآن الكريم وكرر قراءة الوجه غيبًا واضغط «+ تسجيل تسميع مكتمل» حتى تصل إلى ٣٣ مرة (١٠٠٪)، ويمكنك المواصلة بعدها بلا حد لترسيخ الحفظ. أيام التسميع الرسمية للمجموعة هي: السبت والاثنين والأربعاء.';
-  }
-  if (q.includes('روتين') || q.includes('مزامن') || q.includes('دخول') || q.includes('سحاب')) {
-    return 'يرتبط الروتين اليومي تلقائيًا بمواقيت الصلاة ليعرض لك الورد المناسب لكل وقت. وعند تسجيل الدخول بحساب Google من الأعلى أو من صفحة الإعدادات، تُحفظ إنجازاتك وتتزامن تلقائيًا بين الهاتف والكمبيوتر.';
-  }
-  if (q.includes('بد') || q.includes('حفظ') || q.includes('قران') || q.includes('سوره') || q.includes('مصحف')) {
-    return 'لبدء حفظ القرآن الكريم في مقرأة ارتقِ: ١) افتح صفحة «المصحف الشريف» واضغط «فهرس السور والأجزاء» لاختيار السورة أو الجزء أو الصفحة، ثم اقرأ واستمع لتلاوة الشيخ الحصري. ٢) راجع التفسير وفعل اختبار الحفظ من الأدوات. ٣) انتقل لصفحة «التسميع» لتكرار الوجه ٣٣ مرة.';
-  }
-  if (q.includes('مظهر') || q.includes('عثمان') || q.includes('بيج') || q.includes('لون')) {
-    return 'يدعم الموقع ٣ مظاهر للقراءة: الوضع الليلي، الوضع النهاري، ومظهر الورق العثماني الدافئ (بيج). يمكنك التبديل بينها من زر المظهر أعلى الشاشة أو من أدوات المصحف أو صفحة الإعدادات.';
-  }
-  if (q.includes('تثبيت') || q.includes('هاتف') || q.includes('تطبيق')) {
-    return 'لتثبيت مقرأة ارتقِ على هاتفك كتطبيق مستقل: افتح صفحة الإعدادات واختر «تثبيت على الهاتف» في أندرويد (Chrome)، أو استخدم زر المشاركة ← «إضافة إلى الصفحة الرئيسية» في آيفون (Safari).';
-  }
-  return AI_PAGE_WELCOME[pageKey] || AI_PAGE_WELCOME.home;
-}
-
-function openAIGuideModal(autoPrompt = '') {
-  let modal = document.getElementById('ai-guide-modal');
-  const pageKey = document.body.dataset.page || 'home';
-
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'ai-guide-modal';
-    modal.className = 'modal-backdrop';
-    modal.innerHTML = `
-      <div class="modal-sheet" role="dialog" aria-modal="true">
-        <div class="modal-header">
-          <h3 class="modal-title">✦ مرشد ارتقِ الذكي</h3>
-          <button type="button" class="icon-btn" data-close-modal="ai-guide-modal" aria-label="إغلاق">✕</button>
-        </div>
-        <div class="modal-body">
-          <div class="ai-starter-chips" id="ai-starter-chips">
-            <button type="button" class="ai-starter-chip" data-ai-prompt="اشرح لي فكرة الموقع باختصار">فكرة الموقع باختصار</button>
-            <button type="button" class="ai-starter-chip" data-ai-prompt="كيف أبدأ حفظ القرآن الكريم هنا؟">كيف أبدأ الحفظ؟</button>
-            <button type="button" class="ai-starter-chip" data-ai-prompt="ما معنى عداد ٣٣ مرة وأيام التسميع؟">عداد ٣٣ مرة</button>
-            <button type="button" class="ai-starter-chip" data-ai-prompt="كيف يعمل الروتين اليومي والمزامنة السحابية؟">الروتين والمزامنة</button>
-          </div>
-          <div class="ai-chat-messages" id="ai-chat-messages">
-            <div class="ai-msg-bubble is-ai">${esc(AI_PAGE_WELCOME[pageKey] || AI_PAGE_WELCOME.home)}</div>
-          </div>
-          <form id="ai-guide-form" style="display:flex;gap:8px;align-items:center;">
-            <input type="text" id="ai-guide-input" class="input-control" style="flex:1;" maxlength="800" placeholder="اسألني أي سؤال عن الموقع..." required />
-            <button type="submit" class="btn btn-primary" id="ai-guide-send-btn">إرسال</button>
-          </form>
-        </div>
-      </div>`;
-    document.body.appendChild(modal);
-
-    const msgsEl = document.getElementById('ai-chat-messages');
-    const inputEl = document.getElementById('ai-guide-input');
-    const sendBtn = document.getElementById('ai-guide-send-btn');
-
-    async function sendAIQuestion(questionText) {
-      const q = String(questionText || '').trim();
-      if (!q) return;
-
-      setOnboardingDone(true);
-      document.getElementById('ai-welcome-bubble')?.classList.remove('is-open');
-
-      const userBubble = document.createElement('div');
-      userBubble.className = 'ai-msg-bubble is-user';
-      userBubble.textContent = q;
-      msgsEl.appendChild(userBubble);
-
-      const loadingBubble = document.createElement('div');
-      loadingBubble.className = 'ai-msg-bubble is-ai';
-      loadingBubble.textContent = 'جاري إعداد الإجابة...';
-      msgsEl.appendChild(loadingBubble);
-      msgsEl.scrollTop = msgsEl.scrollHeight;
-
-      if (sendBtn) sendBtn.disabled = true;
-      const activePageKey = document.body.dataset.page || 'home';
-      try {
-        const res = await fetch('/api/ai-guide', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: q,
-            page: activePageKey,
-            history: state.aiHistory.slice(-6)
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.reply) {
-          loadingBubble.textContent = buildLocalAIGuideFallback(q, activePageKey);
-        } else {
-          loadingBubble.textContent = data.reply;
-          state.aiHistory.push({ role: 'user', text: q }, { role: 'model', text: data.reply });
-          if (state.aiHistory.length > 8) state.aiHistory = state.aiHistory.slice(-8);
-        }
-      } catch {
-        loadingBubble.textContent = buildLocalAIGuideFallback(q, activePageKey);
-      } finally {
-        if (sendBtn) sendBtn.disabled = false;
-        msgsEl.scrollTop = msgsEl.scrollHeight;
-      }
-    }
-
-    modal._sendAIQuestion = sendAIQuestion;
-
-    document.getElementById('ai-guide-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const val = inputEl?.value || '';
-      if (inputEl) inputEl.value = '';
-      await sendAIQuestion(val);
-    });
-
-    document.getElementById('ai-starter-chips')?.querySelectorAll('[data-ai-prompt]').forEach((chip) => {
-      chip.addEventListener('click', () => sendAIQuestion(chip.dataset.aiPrompt));
-    });
-  }
-
-  openModal('ai-guide-modal');
-  if (autoPrompt && modal._sendAIQuestion) {
-    modal._sendAIQuestion(autoPrompt);
-  }
 }
 
 function initGlobalHeaderAndModals() {
@@ -2009,11 +1832,127 @@ function initGlobalHeaderAndModals() {
   initModalDragToClose();
   updateNotificationsBadge();
   initDesktopSidebarToggle();
-  initAIGuideWidget();
-  initNavigationPrefetchAndProgress();
+  initSpaNavigation();
 }
 
-function initNavigationPrefetchAndProgress() {
+let spaNavigating = false;
+
+function syncNavigationActiveStates(targetPathname) {
+  const normalized = targetPathname === '/' ? '/index.html' : targetPathname;
+  const activeNavHref = normalized === '/adhkar-details.html' ? '/adhkar.html' : normalized;
+
+  document.querySelectorAll('.desktop-sidebar .sidebar-nav-item').forEach((link) => {
+    const hrefPath = new URL(link.getAttribute('href'), window.location.origin).pathname;
+    link.classList.toggle('active', hrefPath === activeNavHref);
+  });
+  document.querySelectorAll('.bottom-nav .bottom-nav-item').forEach((link) => {
+    const hrefPath = new URL(link.getAttribute('href'), window.location.origin).pathname;
+    link.classList.toggle('active', hrefPath === activeNavHref);
+  });
+}
+
+async function navigateSpa(rawHref, { push = true } = {}) {
+  if (spaNavigating) return;
+  let targetUrl;
+  try {
+    targetUrl = new URL(rawHref, window.location.href);
+  } catch {
+    window.location.href = rawHref;
+    return;
+  }
+
+  if (targetUrl.origin !== window.location.origin || targetUrl.pathname.startsWith('/api/')) {
+    window.location.href = targetUrl.href;
+    return;
+  }
+
+  const samePathAndQuery =
+    targetUrl.pathname === window.location.pathname &&
+    targetUrl.search === window.location.search;
+
+  if (samePathAndQuery && targetUrl.hash) {
+    const hashTarget = document.querySelector(targetUrl.hash);
+    if (hashTarget) {
+      closeAllCustomSelects();
+      document.querySelectorAll('.modal-backdrop.is-open').forEach((m) => closeModal(m.id));
+      hashTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+  }
+
+  spaNavigating = true;
+  const progressBar = document.getElementById('top-nav-progress');
+  progressBar?.classList.add('is-active');
+
+  try {
+    const res = await fetch(targetUrl.pathname + targetUrl.search, {
+      credentials: 'same-origin'
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('text/html')) {
+      window.location.href = targetUrl.href;
+      return;
+    }
+
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const newMain = doc.querySelector('main.main-container');
+    const currentMain = document.querySelector('main.main-container');
+    if (!newMain || !currentMain) {
+      window.location.href = targetUrl.href;
+      return;
+    }
+
+    cleanupCurrentPage();
+    closeAllCustomSelects();
+
+    document.title = doc.title || document.title;
+    const nextPageKey = doc.body?.dataset?.page || 'home';
+    document.body.dataset.page = nextPageKey;
+
+    currentMain.className = newMain.className;
+    currentMain.innerHTML = newMain.innerHTML;
+
+    // Swap page-specific modals while preserving persistent global modals
+    document.querySelectorAll('.modal-backdrop:not([data-global-modal="true"])').forEach((m) => m.remove());
+    const toastHost = document.getElementById('toast-container');
+    doc.querySelectorAll('body > .modal-backdrop').forEach((m) => {
+      const cloned = document.importNode(m, true);
+      if (toastHost && toastHost.parentNode === document.body) {
+        document.body.insertBefore(cloned, toastHost);
+      } else {
+        document.body.appendChild(cloned);
+      }
+    });
+
+    if (push) {
+      history.pushState({ spa: true }, '', targetUrl.pathname + targetUrl.search + targetUrl.hash);
+    }
+
+    syncNavigationActiveStates(targetUrl.pathname);
+    await runCurrentPage();
+    globalAudioEngine.syncMiniBarVisibility();
+
+    if (targetUrl.hash) {
+      const hashTarget = document.querySelector(targetUrl.hash);
+      if (hashTarget) {
+        hashTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  } catch (err) {
+    console.warn('PJAX fallback reload:', err);
+    window.location.href = targetUrl.href;
+  } finally {
+    spaNavigating = false;
+    progressBar?.classList.remove('is-active');
+  }
+}
+
+function initSpaNavigation() {
   if (!document.getElementById('top-nav-progress')) {
     const bar = document.createElement('div');
     bar.id = 'top-nav-progress';
@@ -2056,11 +1995,36 @@ function initNavigationPrefetchAndProgress() {
   );
 
   document.addEventListener('click', (e) => {
-    const a = e.target.closest?.('a[href^="/"]');
-    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
-    const href = a.getAttribute('href') || '';
-    if (href.startsWith('#') || (href.split('?')[0] === window.location.pathname && !href.includes('?'))) return;
-    document.getElementById('top-nav-progress')?.classList.add('is-active');
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest?.('a[href]');
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    const rawHref = a.getAttribute('href') || '';
+    if (!rawHref || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) return;
+
+    if (rawHref.startsWith('#')) {
+      const el = document.querySelector(rawHref);
+      if (el) {
+        e.preventDefault();
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
+    let parsed;
+    try {
+      parsed = new URL(rawHref, window.location.href);
+    } catch {
+      return;
+    }
+    if (parsed.origin !== window.location.origin || parsed.pathname.startsWith('/api/')) return;
+    if (parsed.pathname !== '/' && !parsed.pathname.endsWith('.html')) return;
+
+    e.preventDefault();
+    navigateSpa(parsed.href, { push: true });
+  });
+
+  window.addEventListener('popstate', () => {
+    navigateSpa(window.location.href, { push: false });
   });
 }
 
@@ -2142,19 +2106,23 @@ function initDesktopSidebarToggle() {
 async function updateNotificationsBadge() {
   const badge = document.getElementById('header-notif-badge');
   if (!badge) return;
-  const session = getNextOfficialTasmee3Session();
-  const routine = await getDailyRoutine().catch(() => ({}));
-  const smartCtx = getSmartSpiritualContext({ settings: state.settings, routine });
+  try {
+    const session = getNextOfficialTasmee3Session();
+    const routine = await getDailyRoutine().catch(() => ({}));
+    const smartCtx = getSmartSpiritualContext({ settings: state.settings, routine });
 
-  let count = session.isOfficialToday ? 1 : 0;
-  if (state.settings.notifyAdhkar) {
-    count += smartCtx.reminderAction ? 1 : 0;
+    let count = session.isOfficialToday ? 1 : 0;
+    if (state.settings.notifyAdhkar) {
+      count += smartCtx.reminderAction ? 1 : 0;
+    }
+    if (smartCtx.prayersDoneCount < smartCtx.totalPrayers) {
+      count += 1;
+    }
+    badge.dataset.count = String(count);
+    badge.textContent = count > 0 ? toArabicDigits(count) : '';
+  } catch {
+    // Non-blocking badge update
   }
-  if (smartCtx.prayersDoneCount < smartCtx.totalPrayers) {
-    count += 1;
-  }
-  badge.dataset.count = String(count);
-  badge.textContent = count > 0 ? toArabicDigits(count) : '';
 }
 
 async function openNotificationsModal() {
@@ -2163,10 +2131,11 @@ async function openNotificationsModal() {
     modal = document.createElement('div');
     modal.id = 'global-notifications-modal';
     modal.className = 'modal-backdrop';
+    modal.dataset.globalModal = 'true';
     modal.innerHTML = `
       <div class="modal-sheet" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <h3 class="modal-title">التنبيهات والتذكير الذكي</h3>
+          <h3 class="modal-title">التنبيهات</h3>
           <button type="button" class="icon-btn" data-close-modal="global-notifications-modal" aria-label="إغلاق">✕</button>
         </div>
         <div class="modal-body" id="notifications-modal-body"></div>
@@ -2216,8 +2185,8 @@ async function openNotificationsModal() {
       title: remaining === 0 ? `أتممت هدف ${currentFace.title}` : `المتبقي في ${currentFace.title}`,
       desc:
         remaining === 0
-          ? `أحسنت! أتممت ${toArabicDigits(currentFace.count)} تسميعًا.`
-          : `تبقّى لك ${toArabicDigits(remaining)} تسميعًا للوصول إلى ٣٣ مرة.`
+          ? `اكتمل ${toArabicDigits(currentFace.count)} تسميعًا.`
+          : `تبقّى ${toArabicDigits(remaining)} تسميعًا للوصول إلى ٣٣ مرة.`
     });
   }
   if (state.settings.notifyAdhkar) {
@@ -2249,6 +2218,7 @@ async function openGlobalSearchModal() {
     modal = document.createElement('div');
     modal.id = 'global-search-modal';
     modal.className = 'modal-backdrop';
+    modal.dataset.globalModal = 'true';
     modal.innerHTML = `
       <div class="modal-sheet" role="dialog" aria-modal="true">
         <div class="modal-header">
@@ -2300,7 +2270,7 @@ async function runGlobalSearch(query) {
       html += `<div style="font-weight:700;color:var(--green-primary);margin:8px 0;">انتقال مباشر لصفحة المصحف</div>`;
       html += `
         <a href="/surah.html?page=${pNum}" class="card" style="display:block;margin-bottom:8px;padding:12px;">
-          <div style="font-weight:700;color:var(--gold);">صفحة ${toArabicDigits(pNum)} من المصحف الشريف</div>
+          <div style="font-weight:700;color:var(--gold);">صفحة ${toArabicDigits(pNum)} من المصحف</div>
           <div style="font-size:0.82rem;color:var(--text-secondary);">${esc(sMeta?.name || '')} · الجزء ${toArabicDigits(pInfo?.juz || 1)}</div>
         </a>`;
     }
@@ -2412,7 +2382,7 @@ async function runGlobalSearch(query) {
 
 const DAILY_ROUTINE_ITEMS = [
   { key: 'fajrPrayer', label: 'صلاة الفجر وبداية اليوم', href: '/prayers.html' },
-  { key: 'tilawahDone', label: 'ورد التلاوة (المصحف الشريف)', href: '/surah.html' },
+  { key: 'tilawahDone', label: 'ورد التلاوة (المصحف)', href: '/surah.html' },
   { key: 'tasmee3Done', label: 'ورد التسميع (٣٣ مرة)', href: '/tasmee3.html' },
   { key: 'morningAdhkar', label: 'أذكار الصباح', href: '/adhkar-details.html?category=sabah' },
   { key: 'eveningAdhkar', label: 'أذكار المساء', href: '/adhkar-details.html?category=masaa' },
@@ -2431,7 +2401,7 @@ const PAGE_ROUTINES = {
   surah: {
     title: 'روتين صفحة المصحف',
     steps: [
-      { label: 'تلاوة واستماع بالحصري', href: '#surah-audio-dock', routineKey: 'tilawahDone', active: true },
+      { label: 'تلاوة واستماع', href: '#surah-audio-dock', routineKey: 'tilawahDone', active: true },
       { label: 'فهم التفسير والمتشابهات', href: '#mushaf-reader-content', routineKey: 'tadabburDone' },
       { label: 'اختبار الحفظ ثم التسميع', href: '/tasmee3.html', routineKey: 'tasmee3Done' }
     ]
@@ -2503,45 +2473,7 @@ const PAGE_ROUTINES = {
 };
 
 async function renderPageRoutineStrip() {
-  const main = document.querySelector('main.main-container');
-  if (!main) return;
-  const pageKey = document.body.dataset.page || 'home';
-  if (pageKey === 'home') {
-    document.getElementById('page-routine-strip')?.remove();
-    return;
-  }
-  const cfg = PAGE_ROUTINES[pageKey] || PAGE_ROUTINES.home;
-  const routine = await getDailyRoutine().catch(() => ({}));
-  const smart = getSmartSpiritualContext({ settings: state.settings, routine });
-
-  let strip = document.getElementById('page-routine-strip');
-  if (!strip) {
-    strip = document.createElement('section');
-    strip.id = 'page-routine-strip';
-    strip.className = 'page-routine-strip';
-    strip.setAttribute('aria-label', cfg.title);
-    main.insertBefore(strip, main.firstChild);
-  }
-
-  strip.innerHTML = `
-    <div class="page-routine-head">
-      <span>✦</span>
-      <span>${esc(cfg.title)}</span>
-      <span style="margin-inline-start:auto;font-size:0.76rem;color:var(--gold);font-weight:600;">${esc(smart.window.badge)}</span>
-    </div>
-    <div class="page-routine-steps">
-      ${cfg.steps
-        .map((step, idx) => {
-          const isDone = Boolean(step.routineKey && routine[step.routineKey]);
-          const cls = isDone ? 'is-done' : step.active ? 'is-active' : '';
-          return `
-            <a href="${esc(step.href)}" class="routine-step-chip ${cls}">
-              <span class="routine-step-num">${isDone ? '✓' : toArabicDigits(idx + 1)}</span>
-              <span>${esc(step.label)}</span>
-            </a>`;
-        })
-        .join('')}
-    </div>`;
+  document.getElementById('page-routine-strip')?.remove();
 }
 
 let homePrayerSyncHook = null;
@@ -2567,8 +2499,8 @@ async function renderHomeDailyRoutineCard() {
   card.innerHTML = `
     <div class="daily-routine-header">
       <div>
-        <div class="fajr-window-pill">✦ ${esc(win.badge)}</div>
-        <h2 style="font-family:var(--font-quran);font-size:1.45rem;margin-top:8px;">الروتين اليومي للحفظ والعبادة</h2>
+        <div style="font-size:0.84rem;font-weight:600;color:var(--green-text);">${esc(win.badge)}</div>
+        <h2 style="font-family:var(--font-quran);font-size:1.45rem;margin-top:6px;">الروتين اليومي للحفظ والعبادة</h2>
         <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:2px;">${esc(win.subtitle)}</p>
       </div>
       <div style="display:flex;align-items:center;gap:12px;">
@@ -2614,6 +2546,7 @@ async function initHomePage() {
   let activeSurahNum = getCurrentSurahNumber();
   let threeCtrl = null;
   let currentMapTab = 'surah';
+  let showHomeMap = false;
 
   async function renderHome(targetSurahNum = activeSurahNum) {
     activeSurahNum = setCurrentSurahNumber(targetSurahNum);
@@ -2687,7 +2620,7 @@ async function initHomePage() {
                   تم التسميع: <span class="tabular-nums" style="color:var(--green-primary);">${toArabicDigits(count)}</span> من <span class="tabular-nums">${toArabicDigits(target)}</span>
                 </div>
                 <div style="font-size:0.88rem;color:var(--text-secondary);margin-top:3px;">
-                  ${remaining === 0 ? 'مبارك! الوجه جاهز للتسميع ويمكنك المواصلة لتجاوز ١٠٠٪' : `المتبقي للهدف الأساسي: ${toArabicDigits(remaining)} مرة`}
+                  ${remaining === 0 ? 'اكتمل هدف ٣٣ مرة، ويمكنك المواصلة لتثبيت الحفظ' : `المتبقي للهدف الأساسي: ${toArabicDigits(remaining)} مرة`}
                 </div>
               </div>
             </div>
@@ -2698,8 +2631,7 @@ async function initHomePage() {
             </div>
           </div>
 
-          <div class="three-stage-card" aria-label="عرض ثلاثي الأبعاد للمصحف الشريف">
-            <div class="three-hud-top">مجسم المصحف · ${toArabicDigits(stats.totalStandardFaces)} وجهًا</div>
+          <div class="three-stage-card" aria-label="عرض ثلاثي الأبعاد للمصحف">
             <div id="home-three-mount" class="three-canvas-mount"></div>
             <div class="three-hud-bar">
               <button type="button" class="three-hud-btn active" data-three-preset="mushaf">المصحف</button>
@@ -2812,6 +2744,22 @@ async function initHomePage() {
       }
 
       function renderFacesMap() {
+        if (!showHomeMap) {
+          mapSection.innerHTML = `
+            <div class="home-map-toolbar" style="margin-bottom:0;">
+              <div>
+                <h2 style="font-family:var(--font-quran);font-size:1.42rem;">خريطة السور والأوجه</h2>
+                <p style="font-size:0.86rem;color:var(--text-secondary);">تصفح أوجه ${esc(activeBundle.surah.name)} أو جميع سور القرآن</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="home-map-toggle-btn">عرض الخريطة</button>
+            </div>`;
+          document.getElementById('home-map-toggle-btn')?.addEventListener('click', () => {
+            showHomeMap = true;
+            renderFacesMap();
+          });
+          return;
+        }
+
         const fObj = stats.standardFaces.find((x) => x.faceNumber === selectedMapFace) || stats.standardFaces[0];
         const fCnt = fObj?.count || 0;
         const fPct = Math.round((fCnt / TASMEE3_TARGET) * 100);
@@ -2824,12 +2772,13 @@ async function initHomePage() {
                 ${currentMapTab === 'surah' ? `خريطة أوجه ${esc(activeBundle.surah.name)} (${toArabicDigits(stats.standardFaces.length)} وجهًا)` : 'خريطة سور القرآن الكريم (١١٤ سورة)'}
               </h2>
               <p style="font-size:0.86rem;color:var(--text-secondary);">
-                ${currentMapTab === 'surah' ? 'اضغط على أي وجه لإضاءة موضعه في المجسم ثلاثي الأبعاد والانتقال المباشر' : 'اضغط على أي سورة لاختيارها وتصفح أوجهها ومواضع التسميع'}
+                ${currentMapTab === 'surah' ? 'اضغط على أي وجه للعرض والانتقال المباشر' : 'اضغط على أي سورة لاختيارها وتصفح أوجهها ومواضع التسميع'}
               </p>
             </div>
             <div class="home-map-tabs">
               <button type="button" class="tab-btn ${currentMapTab === 'surah' ? 'active' : ''}" data-home-map-tab="surah">أوجه ${esc(activeBundle.surah.shortName)}</button>
               <button type="button" class="tab-btn ${currentMapTab === 'all-surahs' ? 'active' : ''}" data-home-map-tab="all-surahs">جميع السور (١١٤)</button>
+              <button type="button" class="btn btn-outline btn-sm" id="home-map-toggle-btn">إخفاء</button>
             </div>
           </div>
 
@@ -2888,7 +2837,7 @@ async function initHomePage() {
                           <div style="font-size:0.74rem;color:var(--text-secondary);">${esc(s.revelationType)} · ${toArabicDigits(s.ayahCount)} آية</div>
                         </div>
                       </div>
-                      <div style="text-align:left;font-size:0.74rem;color:${doneCount > 0 ? 'var(--gold)' : workCount > 0 ? 'var(--green-light)' : 'var(--text-secondary)'};">
+                      <div style="text-align:left;font-size:0.74rem;color:${doneCount > 0 ? 'var(--gold)' : workCount > 0 ? 'var(--green-text)' : 'var(--text-secondary)'};">
                         ${toArabicDigits(doneCount)}/${toArabicDigits(s.pageCount)}
                       </div>
                     </button>`;
@@ -2896,6 +2845,11 @@ async function initHomePage() {
                 .join('')}
             </div>`
           }`;
+
+        document.getElementById('home-map-toggle-btn')?.addEventListener('click', () => {
+          showHomeMap = false;
+          renderFacesMap();
+        });
 
         mapSection.querySelectorAll('[data-home-map-tab]').forEach((tab) =>
           tab.addEventListener('click', () => {
@@ -2947,8 +2901,8 @@ async function initHomePage() {
     card.innerHTML = `
       <div class="prayer-hero-top">
         <div>
-          <div class="fajr-window-pill">✦ ${esc(ctx.window.badge)}</div>
-          <h2 style="font-family:var(--font-quran);font-size:1.42rem;margin-top:8px;">
+          <div style="font-size:0.84rem;font-weight:600;color:var(--green-text);">${esc(ctx.window.badge)}</div>
+          <h2 style="font-family:var(--font-quran);font-size:1.42rem;margin-top:6px;">
             مواقيت وتتبّع الصلوات الخمس (${toArabicDigits(ctx.prayersDoneCount)}/٥)
           </h2>
           <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:2px;">
@@ -2984,8 +2938,7 @@ async function initHomePage() {
         const updated = await toggleRoutineItem(key);
         const allDone = DAILY_PRAYERS_META.every((p) => Boolean(updated[p.key]));
         if (allDone && updated[key]) {
-          triggerGoldenCelebration(btn);
-          showToast('ما شاء الله! أتممت الصلوات الخمس اليوم', 'success');
+          showToast('تم تسجيل الصلوات الخمس اليوم', 'success');
         }
         await renderHomePrayerTrackerCard();
         await renderHomeDailyRoutineCard();
@@ -2993,6 +2946,7 @@ async function initHomePage() {
       })
     );
 
+    clearActivePrayerCountdown();
     const nextTargetMs = ctx.nextPrayer.date.getTime();
     activePrayerCountdownTimer = setInterval(() => {
       const clockEl = document.getElementById('home-next-prayer-clock');
@@ -3012,220 +2966,849 @@ async function initHomePage() {
 
   homePrayerSyncHook = renderHomePrayerTrackerCard;
 
+  async function renderHomeKhatmaAndReviewCard() {
+    const container = document.getElementById('home-khatma-review-card');
+    if (!container) return;
+
+    const allFaces = await getAllFacesProgress().catch(() => []);
+    const kSettings = getNormalizedKhatmaSettings(state.settings);
+    const khatma = computeKhatmaPlanSummary({
+      totalPages: meta.totalPages || 604,
+      pagesDone: kSettings.pagesDone,
+      dailyTargetPages: kSettings.dailyTargetPages,
+      todayPagesDone: kSettings.todayPagesDone
+    });
+    const review = computeSpacedRepetitionQueue(allFaces, meta.surahs);
+
+    container.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.82rem;font-weight:600;color:var(--gold);">الختمة رقم ${toArabicDigits(kSettings.khatmaNumber)}</div>
+            <h2 style="font-family:var(--font-quran);font-size:1.38rem;margin-top:6px;">خطة الختمة اليومية</h2>
+            <p style="font-size:0.84rem;color:var(--text-secondary);">
+              الإنجاز: <strong class="tabular-nums" style="color:var(--gold);">${toArabicDigits(khatma.pagesDone)}</strong> / ${toArabicDigits(khatma.totalPages)} صفحة (${toArabicDigits(khatma.percent)}٪)
+            </p>
+          </div>
+          <select id="home-khatma-daily-select" class="select-control" style="min-height:36px;padding:4px 10px;" aria-label="الورد اليومي للختمة">
+            ${[1, 2, 4, 5, 10, 20]
+              .map(
+                (n) =>
+                  `<option value="${n}" ${khatma.dailyTargetPages === n ? 'selected' : ''}>${toArabicDigits(n)} ${n === 1 ? 'صفحة' : n <= 10 ? 'صفحات' : 'صفحة'}/يوم</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+
+        <div class="progress-bar-track" style="margin:14px 0 8px;">
+          <div class="progress-bar-fill" style="width:${khatma.percent}%;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:0.82rem;color:var(--text-secondary);margin-bottom:14px;">
+          <span>ورد اليوم: <strong class="tabular-nums" style="color:${khatma.todayGoalMet ? 'var(--green-text)' : 'var(--gold)'};">${toArabicDigits(khatma.todayPagesDone)} / ${toArabicDigits(khatma.dailyTargetPages)}</strong></span>
+          <span>${khatma.remainingPages === 0 ? 'اكتملت الختمة' : `الختم المتوقع: ${esc(khatma.etaFormatted)} (${toArabicDigits(khatma.daysRemaining)} يومًا)`}</span>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          ${
+            khatma.remainingPages === 0
+              ? '<button type="button" class="btn btn-gold btn-sm" id="khatma-new-cycle-btn">بدء ختمة جديدة</button>'
+              : `<button type="button" class="btn btn-primary btn-sm" id="khatma-add-1-btn">+١ صفحة للختمة</button>
+                 <button type="button" class="btn btn-gold btn-sm" id="khatma-complete-today-btn" ${khatma.todayGoalMet ? 'disabled' : ''}>${khatma.todayGoalMet ? '✓ أتممت ورد اليوم' : 'إتمام ورد اليوم'}</button>`
+          }
+          <button type="button" class="btn btn-outline btn-sm" id="khatma-sub-1-btn" ${khatma.pagesDone <= 0 ? 'disabled' : ''}>-١</button>
+          <a href="/surah.html?page=${Math.min(604, Math.max(1, khatma.pagesDone + 1))}" class="btn btn-outline btn-sm">متابعة القراءة</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.82rem;font-weight:600;color:var(--green-text);">التكرار المتباعد</div>
+            <h2 style="font-family:var(--font-quran);font-size:1.38rem;margin-top:6px;">مراجعة الحفظ</h2>
+          </div>
+          <span class="tabular-nums" style="font-weight:700;color:${review.dueCount > 0 ? 'var(--gold)' : 'var(--green-text)'};">
+            ${review.dueCount > 0 ? `${toArabicDigits(review.dueCount)} مستحق اليوم` : 'لا توجد متأخرات ✓'}
+          </span>
+        </div>
+
+        <div class="review-queue-list">
+          ${
+            review.dueItems.length
+              ? review.dueItems
+                  .slice(0, 4)
+                  .map(
+                    (it) => `
+                <div class="review-queue-item">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;font-size:0.92rem;">${esc(it.surahName ? `${it.surahName} · ${it.faceTitle}` : it.faceTitle)}</div>
+                    <div style="font-size:0.78rem;color:var(--text-secondary);">
+                      آخر تفاعل منذ ${toArabicDigits(it.daysSinceLast)} يوم · فترة التثبيت: ${toArabicDigits(it.intervalDays)} أيام
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <a href="/surah.html?surah=${it.surahNumber}&page=${it.mushafPage}" class="btn btn-outline btn-sm">قراءة</a>
+                    <button type="button" class="btn btn-primary btn-sm" data-mark-reviewed="${esc(it.faceId)}">✓ راجعته</button>
+                  </div>
+                </div>`
+                  )
+                  .join('')
+              : review.upcomingItems.length
+                ? `<div style="padding:12px;border-radius:14px;background:var(--bg-secondary);font-size:0.86rem;color:var(--text-secondary);line-height:1.7;">
+                    جميع الأوجه المحفوظة محدّثة. أقرب مراجعة قادمة:
+                    <strong style="color:var(--gold);">${esc(review.upcomingItems[0].faceTitle)}</strong>
+                    بعد ${toArabicDigits(review.upcomingItems[0].daysUntilDue)} ${review.upcomingItems[0].daysUntilDue === 1 ? 'يوم' : 'أيام'}.
+                  </div>`
+                : `<div style="padding:12px;border-radius:14px;background:var(--bg-secondary);font-size:0.86rem;color:var(--text-secondary);line-height:1.7;">
+                    ابدأ تسميع أي وجه من المصحف، وسيُجدول النظام لك أوقات مراجعته تلقائيًا (١، ٣، ٧، ١٤، ٣٠ يومًا) حتى لا يتفلت الحفظ.
+                  </div>`
+          }
+        </div>
+      </div>`;
+
+    enhanceAllSelects(container);
+
+    document.getElementById('home-khatma-daily-select')?.addEventListener('change', async (e) => {
+      state.settings = saveSettings({ khatmaDailyPages: Number(e.target.value) || 2 });
+      showToast('تم تحديث ورد الختمة اليومي', 'success');
+      await renderHomeKhatmaAndReviewCard();
+    });
+
+    document.getElementById('khatma-add-1-btn')?.addEventListener('click', async () => {
+      state.settings = await logKhatmaPagesDelta(1);
+      await renderHomeKhatmaAndReviewCard();
+      await renderHomeDailyRoutineCard();
+      showToast('أُضيفت صفحة إلى ورد الختمة', 'success');
+    });
+
+    document.getElementById('khatma-complete-today-btn')?.addEventListener('click', async () => {
+      const remToday = Math.max(1, khatma.dailyTargetPages - khatma.todayPagesDone);
+      state.settings = await logKhatmaPagesDelta(remToday);
+      await renderHomeKhatmaAndReviewCard();
+      await renderHomeDailyRoutineCard();
+      showToast('اكتمل ورد الختمة اليومي', 'success');
+    });
+
+    document.getElementById('khatma-sub-1-btn')?.addEventListener('click', async () => {
+      state.settings = await logKhatmaPagesDelta(-1);
+      await renderHomeKhatmaAndReviewCard();
+    });
+
+    document.getElementById('khatma-new-cycle-btn')?.addEventListener('click', async () => {
+      state.settings = startNextKhatmaCycle();
+      await renderHomeKhatmaAndReviewCard();
+      showToast('بدأت الختمة الجديدة بنجاح', 'success');
+    });
+
+    container.querySelectorAll('[data-mark-reviewed]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const fid = btn.dataset.markReviewed;
+        await markFaceReviewed(fid);
+        showToast('تم تسجيل مراجعة الوجه وتمديد فترة التثبيت', 'success');
+        await renderHomeKhatmaAndReviewCard();
+      })
+    );
+  }
+
   await renderHome(activeSurahNum);
   await renderHomePrayerTrackerCard();
   await renderHomeDailyRoutineCard();
+  await renderHomeKhatmaAndReviewCard();
   state.refreshPageFn = async () => {
     await renderHome(activeSurahNum);
     await renderHomePrayerTrackerCard();
     await renderHomeDailyRoutineCard();
+    await renderHomeKhatmaAndReviewCard();
   };
+
+  registerPageCleanup(() => {
+    if (threeCtrl?.destroy) {
+      threeCtrl.destroy();
+      threeCtrl = null;
+    }
+    homePrayerSyncHook = null;
+    clearActivePrayerCountdown();
+  });
 }
 
-/* ---------------- 2. Full Quran Mushaf Reader & Audio Player (surah.html) ---------------- */
+/* ---------------- 2. Global Persistent Audio Engine & Surah Controls ---------------- */
 
-function initSurahAudioController({ meta, getContext, onStepToAyah }) {
+const globalAudioEngine = (() => {
   const audio = new Audio();
-  const lastAudio = getLastAudio();
-  const initialCtx = getContext();
-  const fallbackAyah = initialCtx.selectedAyah || initialCtx.ayahs[0] || {
-    surahNumber: initialCtx.surahNumber || 2,
-    number: 1,
-    globalNumber: 8,
-    face: 1,
-    page: initialCtx.pageNumber || 2
-  };
+  audio.preload = 'auto';
 
+  const initialLast = getLastAudio();
+  const initialProvMeta = getAudioProviderMeta(state.settings.audioProvider);
   const audioState = {
-    surahNumber: Number(fallbackAyah.surahNumber) || lastAudio.surahNumber || 2,
-    currentAyah: Number(fallbackAyah.number) || lastAudio.ayah || 1,
-    globalNumber: Number(fallbackAyah.globalNumber) || lastAudio.globalNumber || null,
+    surahNumber: Number(initialLast.surahNumber) || 2,
+    currentAyah: Number(initialLast.ayah) || 1,
+    globalNumber: Number(initialLast.globalNumber) || null,
+    pageNumber: Number(initialLast.page) || 2,
     isPlaying: false,
+    loadedProviderId: null,
+    loadedSurah: null,
+    loadedAyah: null,
+    lastAyahProviderId: initialProvMeta.mode === 'ayah' ? initialProvMeta.id : 'islamic_network',
     repeatMode: state.settings.repeatMode || 'none',
     rangeRepeatDone: 0,
-    faceRepeatDone: 0
+    faceRepeatDone: 0,
+    rangeStart: 1,
+    rangeEnd: 5,
+    rangeCount: 3,
+    faceLoopCount: 3
   };
 
-  const els = {
-    dock: document.getElementById('surah-audio-dock'),
-    hideBtn: document.getElementById('audio-hide-btn'),
-    reopenFab: document.getElementById('audio-reopen-fab'),
-    toolbarToggleBtn: document.getElementById('surah-audio-toggle-btn'),
-    playBtn: document.getElementById('audio-play-btn'),
-    stopBtn: document.getElementById('audio-stop-btn'),
-    prevBtn: document.getElementById('audio-prev-btn'),
-    nextBtn: document.getElementById('audio-next-btn'),
-    seekBackBtn: document.getElementById('audio-seek-back-btn'),
-    seekFwdBtn: document.getElementById('audio-seek-fwd-btn'),
-    progress: document.getElementById('audio-progress-slider'),
-    timeLabel: document.getElementById('audio-time-label'),
-    currentLabel: document.getElementById('audio-current-ayah-label'),
-    volume: document.getElementById('audio-volume-slider'),
-    speed: document.getElementById('audio-speed-select'),
-    repeatMode: document.getElementById('audio-repeat-mode'),
-    faceLoopBox: document.getElementById('audio-face-loop-controls'),
-    faceLoopCount: document.getElementById('audio-face-loop-count'),
-    rangeBox: document.getElementById('audio-range-controls'),
-    rangeStartInput: document.getElementById('audio-range-start'),
-    rangeEndInput: document.getElementById('audio-range-end'),
-    rangeCountInput: document.getElementById('audio-range-count')
-  };
+  let initialized = false;
+  let downloadAbortCtrl = null;
+  let isDownloading = false;
+  let playRequestSeq = 0;
+  let lastPosUpdateAt = 0;
+  let lastMediaMetaAt = 0;
+  let lastSyncedMushafPage = null;
+  let pendingSurahSeek = null;
+  const surahBundleMemCache = new Map();
+  const surahTimingCache = new Map();
+  let pageHooks = null; // { getContext, onStepToAyah, els }
 
-  function setAudioDockHiddenState(hidden) {
-    const isHidden = Boolean(hidden);
-    els.dock?.classList.toggle('is-hidden', isHidden);
-    els.reopenFab?.classList.toggle('is-visible', isHidden);
-    if (els.toolbarToggleBtn) {
-      els.toolbarToggleBtn.textContent = isHidden ? 'إظهار المشغل' : 'إخفاء المشغل';
-    }
-    setAudioDockHidden(isHidden);
+  function getProvider() {
+    return getAudioProviderMeta(state.settings.audioProvider);
   }
 
-  setAudioDockHiddenState(getAudioDockHidden());
-  els.hideBtn?.addEventListener('click', () => setAudioDockHiddenState(true));
-  els.reopenFab?.addEventListener('click', () => setAudioDockHiddenState(false));
-  els.toolbarToggleBtn?.addEventListener('click', () => {
-    const currentlyHidden = els.dock?.classList.contains('is-hidden');
-    setAudioDockHiddenState(!currentlyHidden);
-  });
+  function isSurahMode() {
+    return getProvider().mode === 'surah';
+  }
 
-  audio.volume = Number(state.settings.audioVolume ?? 0.9);
-  audio.playbackRate = Number(state.settings.audioSpeed ?? 1);
-  if (els.volume) els.volume.value = String(audio.volume);
-  if (els.speed) els.speed.value = String(audio.playbackRate);
-  if (els.repeatMode) els.repeatMode.value = audioState.repeatMode;
+  async function ensureMeta() {
+    if (state.quranMeta) return state.quranMeta;
+    state.quranMeta = await loadQuranMeta();
+    return state.quranMeta;
+  }
+
+  async function getCachedOrLoadSurahBundle(surahNum) {
+    const num = Math.max(1, Math.min(114, Number(surahNum) || 1));
+    if (surahBundleMemCache.has(num)) return surahBundleMemCache.get(num);
+    const bundle = await loadSurahBundle(num);
+    if (bundle) surahBundleMemCache.set(num, bundle);
+    return bundle;
+  }
+
+  function estimateSurahAyahTimings(bundle, durationSec, surahNum) {
+    const dur = Number(durationSec);
+    if (!bundle?.ayahs?.length || !Number.isFinite(dur) || dur <= 0) return [];
+    const sNum = Number(surahNum || bundle.surah?.number || 1);
+    const cacheKey = `${sNum}:${Math.round(dur * 2)}`;
+    if (surahTimingCache.has(cacheKey)) return surahTimingCache.get(cacheKey);
+
+    const intro = sNum !== 1 && sNum !== 9 ? Math.min(4.5, dur * 0.035) : 0;
+    const outro = Math.min(2.0, dur * 0.015);
+    const usable = Math.max(1, dur - intro - outro);
+    const weights = bundle.ayahs.map((a) => Math.max(8, normalizeArabic(a.text).length + 7));
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0) || bundle.ayahs.length;
+
+    let acc = 0;
+    const timings = bundle.ayahs.map((a, idx) => {
+      const start = idx === 0 ? (intro > 0 && a.number === 1 ? 0 : intro) : intro + (acc / totalWeight) * usable;
+      acc += weights[idx];
+      const end = idx === bundle.ayahs.length - 1 ? dur : intro + (acc / totalWeight) * usable;
+      return { ayah: a.number, page: a.page, start, end };
+    });
+
+    surahTimingCache.set(cacheKey, timings);
+    return timings;
+  }
+
+  function findAyahAtSurahTime(timings, currentTime) {
+    if (!timings.length) return 1;
+    const cur = Math.max(0, Number(currentTime) || 0);
+    let lo = 0;
+    let hi = timings.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const item = timings[mid];
+      if (cur < item.start) {
+        hi = mid - 1;
+      } else if (cur >= item.end && mid < timings.length - 1) {
+        lo = mid + 1;
+      } else {
+        return item.ayah;
+      }
+    }
+    return timings[timings.length - 1].ayah;
+  }
 
   function formatTime(sec) {
     if (!Number.isFinite(sec) || sec < 0) return '00:00';
-    const m = Math.floor(sec / 60);
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
     const s = Math.floor(sec % 60);
+    if (h > 0) {
+      return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
-  function highlightAyah(surahNum, ayahNum, shouldScroll = true) {
-    document.querySelectorAll('.ayah-span.is-playing').forEach((el) => el.classList.remove('is-playing'));
-    const target = document.getElementById(`ayah-node-${surahNum}-${ayahNum}`);
-    if (target) {
-      target.classList.add('is-playing');
-      if (shouldScroll) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }
-    if (els.currentLabel) {
-      const sMeta = meta.surahs[(surahNum || 2) - 1];
-      els.currentLabel.textContent = `الشيخ الحصري · ${sMeta?.shortName || ''} · الآية ${toArabicDigits(ayahNum)}`;
+  function buildTrackLabel(surahNum, ayahNum) {
+    const prov = getProvider();
+    const sMeta = state.quranMeta?.surahs?.[(surahNum || 2) - 1];
+    const surahName = sMeta?.name || `سورة ${toArabicDigits(surahNum || 2)}`;
+    const surahShort = sMeta?.shortName || surahName;
+    return `${prov.reciterName} · ${surahShort} · الآية ${toArabicDigits(ayahNum || 1)}`;
+  }
+
+  function updateMediaSessionPlayback(nextState) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = nextState;
+    } catch {
+      // ignore unsupported browsers
     }
   }
 
+  function syncMediaPositionState() {
+    if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate || 1,
+        position: Math.min(audio.duration, Math.max(0, audio.currentTime || 0))
+      });
+    } catch {
+      // ignore invalid position state
+    }
+  }
+
+  async function updateMediaSession(surahNum, ayahNum) {
+    if (!('mediaSession' in navigator)) return;
+    const meta = await ensureMeta().catch(() => null);
+    const prov = getProvider();
+    const sMeta = meta?.surahs?.[(surahNum || 1) - 1];
+    const origin = window.location.origin;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${sMeta?.name || 'القرآن الكريم'} · الآية ${toArabicDigits(ayahNum || 1)}`,
+        artist: prov.reciterName || 'مقرأة ارتقِ',
+        album: 'مَقْرَأَةُ ارْتَقِ',
+        artwork: [
+          { src: `${origin}/assets/icons/pwa-192x192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${origin}/assets/icons/pwa-512x512.png`, sizes: '512x512', type: 'image/png' }
+        ]
+      });
+    } catch {
+      // ignore unsupported MediaMetadata
+    }
+  }
+
+  function ensureMiniBarElement() {
+    let bar = document.getElementById('global-mini-audio-bar');
+    if (bar) return bar;
+
+    bar = document.createElement('aside');
+    bar.id = 'global-mini-audio-bar';
+    bar.className = 'mini-audio-bar';
+    bar.setAttribute('aria-label', 'مشغل التلاوة المستمر');
+    bar.innerHTML = `
+      <div class="mini-audio-progress-track">
+        <div class="mini-audio-progress-fill" id="mini-audio-progress-fill"></div>
+      </div>
+      <div class="mini-audio-inner">
+        <div class="mini-audio-meta">
+          <div class="mini-audio-title" id="mini-audio-title">مَقْرَأَةُ ارْتَقِ</div>
+          <div class="mini-audio-sub">
+            <span id="mini-audio-time" class="tabular-nums">00:00 / 00:00</span>
+            <span id="mini-audio-state-label">متوقف مؤقتًا</span>
+          </div>
+        </div>
+        <div class="mini-audio-actions">
+          <button type="button" class="mini-audio-btn" id="mini-audio-prev-btn" aria-label="السابق" title="السابق">⏮</button>
+          <button type="button" class="mini-audio-btn is-primary" id="mini-audio-play-btn" aria-label="تشغيل أو إيقاف مؤقت">تشغيل</button>
+          <button type="button" class="mini-audio-btn" id="mini-audio-next-btn" aria-label="التالي" title="التالي">⏭</button>
+          <a href="/surah.html" class="mini-audio-btn is-link" id="mini-audio-open-surah">المصحف</a>
+          <button type="button" class="mini-audio-btn is-stop" id="mini-audio-stop-btn" aria-label="إيقاف التلاوة" title="إيقاف نهائي">✕</button>
+        </div>
+      </div>`;
+    document.body.appendChild(bar);
+
+    bar.querySelector('#mini-audio-play-btn')?.addEventListener('click', () => togglePlayPause());
+    bar.querySelector('#mini-audio-prev-btn')?.addEventListener('click', () => stepAyah(-1));
+    bar.querySelector('#mini-audio-next-btn')?.addEventListener('click', () => stepAyah(1));
+    bar.querySelector('#mini-audio-stop-btn')?.addEventListener('click', () => stopAudio());
+
+    return bar;
+  }
+
+  function syncMiniBarUI() {
+    const page = document.body.dataset.page || 'home';
+    const hasLoadedTrack = Boolean(audio.src) || audioState.isPlaying;
+    const shouldShow = page !== 'surah' && hasLoadedTrack;
+
+    document.body.classList.toggle('has-mini-audio', shouldShow);
+    const existing = document.getElementById('global-mini-audio-bar');
+    if (!shouldShow) {
+      if (existing) existing.classList.remove('is-visible');
+      return;
+    }
+
+    const bar = ensureMiniBarElement();
+    bar.classList.add('is-visible');
+    const isPlayingNow = audioState.isPlaying && !audio.paused;
+
+    const titleEl = bar.querySelector('#mini-audio-title');
+    const timeEl = bar.querySelector('#mini-audio-time');
+    const stateEl = bar.querySelector('#mini-audio-state-label');
+    const playBtn = bar.querySelector('#mini-audio-play-btn');
+    const fillEl = bar.querySelector('#mini-audio-progress-fill');
+    const openLink = bar.querySelector('#mini-audio-open-surah');
+
+    if (titleEl) titleEl.textContent = buildTrackLabel(audioState.surahNumber, audioState.currentAyah);
+    if (timeEl) timeEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+    if (stateEl) stateEl.textContent = isPlayingNow ? 'يعمل في الخلفية' : 'متوقف مؤقتًا';
+    if (playBtn) {
+      playBtn.textContent = isPlayingNow ? 'إيقاف مؤقت' : 'تشغيل';
+      playBtn.classList.toggle('is-playing', isPlayingNow);
+    }
+    if (fillEl) {
+      const pct = audio.duration ? Math.min(100, Math.max(0, (audio.currentTime / audio.duration) * 100)) : 0;
+      fillEl.style.width = `${pct.toFixed(1)}%`;
+    }
+    if (openLink) {
+      openLink.setAttribute(
+        'href',
+        `/surah.html?surah=${audioState.surahNumber}&page=${audioState.pageNumber || 1}&ayah=${audioState.currentAyah}`
+      );
+    }
+  }
+
+  function highlightAyah(surahNum, ayahNum, shouldScroll = true) {
+    if (pageHooks) {
+      document.querySelectorAll('.ayah-span.is-playing, .ayah-span.is-focused').forEach((el) => {
+        el.classList.remove('is-playing', 'is-focused');
+      });
+      const isActivelyRecitingVerse =
+        audioState.isPlaying ||
+        (Boolean(audio.src) &&
+          audioState.loadedSurah === surahNum &&
+          (isSurahMode() || audioState.loadedAyah === ayahNum));
+      if (isActivelyRecitingVerse) {
+        const target = document.getElementById(`ayah-node-${surahNum}-${ayahNum}`);
+        if (target) {
+          target.classList.add('is-playing');
+          if (shouldScroll && !document.hidden) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      }
+      if (pageHooks.els?.currentLabel) {
+        pageHooks.els.currentLabel.textContent = buildTrackLabel(surahNum, ayahNum);
+      }
+    }
+    syncMiniBarUI();
+  }
+
+  function syncDockPlaybackButtons() {
+    const isPlayingNow = audioState.isPlaying && !audio.paused;
+    if (pageHooks?.els?.playBtn) {
+      pageHooks.els.playBtn.textContent = isPlayingNow ? 'إيقاف مؤقت' : 'تشغيل';
+      pageHooks.els.playBtn.classList.toggle('btn-gold', isPlayingNow);
+      pageHooks.els.playBtn.classList.toggle('btn-primary', !isPlayingNow);
+    }
+    syncMiniBarUI();
+  }
+
+  function updateProviderModeUI() {
+    const prov = getProvider();
+    if (prov.mode === 'ayah') {
+      audioState.lastAyahProviderId = prov.id;
+    }
+    if (!pageHooks?.els) return;
+    const els = pageHooks.els;
+    const surahOnly = prov.mode === 'surah';
+    if (els.modeNote) {
+      els.modeNote.hidden = true;
+    }
+    if (els.prevBtn) els.prevBtn.textContent = 'السابقة';
+    if (els.nextBtn) els.nextBtn.textContent = 'التالية';
+    if (els.rangeBox) {
+      els.rangeBox.style.display = !surahOnly && audioState.repeatMode === 'range' ? 'flex' : 'none';
+    }
+    if (els.faceLoopBox) {
+      els.faceLoopBox.style.display = !surahOnly && audioState.repeatMode === 'face' ? 'flex' : 'none';
+    }
+  }
+
+  async function refreshOfflineButtonState(targetSurahNum = null) {
+    if (!pageHooks?.els?.offlineBtn || isDownloading) return;
+    const btn = pageHooks.els.offlineBtn;
+    const prov = getProvider();
+    const ctxSurah = pageHooks.getContext?.()?.surahNumber;
+    const sNum = Number(targetSurahNum || ctxSurah || audioState.surahNumber || 1);
+    const cached = await isSurahAudioOffline(sNum, prov.id);
+    btn.classList.toggle('btn-primary', cached);
+    btn.classList.toggle('btn-outline', !cached);
+    btn.textContent = cached ? '✓ محفوظ بدون نت' : 'تنزيل بدون نت';
+  }
+
+  function resetAudioElement() {
+    playRequestSeq += 1;
+    pendingSurahSeek = null;
+    lastSyncedMushafPage = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    try {
+      audio.load();
+    } catch {
+      // ignore
+    }
+    audioState.isPlaying = false;
+    audioState.loadedProviderId = null;
+    audioState.loadedSurah = null;
+    audioState.loadedAyah = null;
+    if (pageHooks?.els?.progress) pageHooks.els.progress.value = '0';
+    if (pageHooks?.els?.timeLabel) pageHooks.els.timeLabel.textContent = '00:00 / 00:00';
+    updateMediaSessionPlayback('none');
+    syncDockPlaybackButtons();
+  }
+
+  function applyResumeWhenReady(resumeOrResolver, reqToken, seekMeta = null) {
+    const hasResolver = typeof resumeOrResolver === 'function';
+    if (!hasResolver && !(resumeOrResolver > 0)) return;
+    const seek = () => {
+      if (reqToken !== playRequestSeq) return;
+      try {
+        const rawSec = hasResolver ? Number(resumeOrResolver(audio.duration)) : Number(resumeOrResolver);
+        if (!Number.isFinite(rawSec) || rawSec < 0) return;
+        const clampedSec =
+          Number.isFinite(audio.duration) && audio.duration > 0
+            ? Math.min(rawSec, Math.max(0, audio.duration - 0.5))
+            : rawSec;
+        if (seekMeta) {
+          pendingSurahSeek = { ...seekMeta, sec: clampedSec, expiresAt: Date.now() + 2800 };
+        }
+        if (clampedSec > 0 || seekMeta) {
+          audio.currentTime = clampedSec;
+        }
+      } catch {
+        // ignore seek error before metadata
+      }
+    };
+    if (audio.readyState >= 1 && (!hasResolver || (Number.isFinite(audio.duration) && audio.duration > 0))) {
+      seek();
+    } else {
+      audio.addEventListener('loadedmetadata', seek, { once: true });
+    }
+  }
+
+  async function playAudioUrlsWithFallback(candidateUrls, resumeOrResolver, reqToken, seekMeta = null) {
+    let lastErr = null;
+    for (const url of candidateUrls) {
+      if (reqToken !== playRequestSeq) return false;
+      try {
+        if (audio.src !== url) {
+          audio.src = url;
+        }
+        audio.playbackRate = Number(state.settings.audioSpeed ?? 1);
+        audio.volume = Number(state.settings.audioVolume ?? 0.9);
+        applyResumeWhenReady(resumeOrResolver, reqToken, seekMeta);
+        await audio.play();
+        return reqToken === playRequestSeq;
+      } catch (err) {
+        if (err?.name === 'AbortError' && reqToken !== playRequestSeq) {
+          return false;
+        }
+        lastErr = err;
+      }
+    }
+    if (lastErr) throw lastErr;
+    return false;
+  }
+
   async function resolveAyahObj(surahNum, ayahNum) {
-    const bundle = await loadSurahBundle(surahNum);
+    const bundle = await getCachedOrLoadSurahBundle(surahNum);
     const clamped = Math.max(1, Math.min(bundle.ayahs.length, Number(ayahNum) || 1));
     return bundle.ayahs[clamped - 1] || bundle.ayahs[0];
   }
 
-  async function playAyah(ayahNum, resumeTime = 0, surahNum = null) {
-    const targetSurah = Number(surahNum) || getContext().surahNumber || audioState.surahNumber || 2;
+  async function playAyah(ayahNum = 1, resumeTime = 0, surahNum = null, options = {}) {
+    const reqToken = ++playRequestSeq;
+    await ensureMeta().catch(() => null);
+    const ctxSurah = pageHooks?.getContext?.()?.surahNumber;
+    const targetSurah = Number(surahNum) || ctxSurah || audioState.surahNumber || 2;
+    const prov = getProvider();
+
+    if (prov.mode === 'ayah') {
+      audioState.lastAyahProviderId = prov.id;
+    }
+
+    if (prov.mode === 'surah') {
+      const bundle = await getCachedOrLoadSurahBundle(targetSurah);
+      if (!bundle || reqToken !== playRequestSeq) return;
+      const clampedAyah = Math.max(1, Math.min(bundle.ayahs.length, Number(ayahNum) || 1));
+      const ayahObj = bundle.ayahs[clampedAyah - 1] || bundle.ayahs[0];
+      const sMeta = state.quranMeta?.surahs?.[targetSurah - 1];
+
+      audioState.surahNumber = targetSurah;
+      audioState.currentAyah = ayahObj.number;
+      audioState.globalNumber = ayahObj.globalNumber || null;
+      audioState.pageNumber = ayahObj.page || sMeta?.startPage || audioState.pageNumber || 1;
+      lastSyncedMushafPage = audioState.pageNumber;
+
+      let uiStepPromise = null;
+      if (pageHooks?.onStepToAyah && ayahObj) {
+        uiStepPromise = pageHooks.onStepToAyah(ayahObj).catch(() => null);
+      }
+
+      const shouldSeekToAyah = !(resumeTime > 0) && (clampedAyah > 1 || options.exactAyah === true);
+      const isSameLoadedSurah =
+        Boolean(audio.src) &&
+        audioState.loadedProviderId === prov.id &&
+        audioState.loadedSurah === targetSurah &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 0;
+
+      highlightAyah(audioState.surahNumber, audioState.currentAyah, !document.hidden);
+      updateMediaSession(audioState.surahNumber, audioState.currentAyah);
+      refreshOfflineButtonState(audioState.surahNumber);
+
+      if (isSameLoadedSurah) {
+        try {
+          if (resumeTime > 0 || shouldSeekToAyah) {
+            const timings = estimateSurahAyahTimings(bundle, audio.duration, targetSurah);
+            const seekSec =
+              resumeTime > 0
+                ? resumeTime
+                : timings[clampedAyah - 1]?.start ?? 0;
+            const clampedSec = Math.min(Math.max(0, seekSec), Math.max(0, audio.duration - 0.5));
+            pendingSurahSeek = {
+              surahNumber: targetSurah,
+              ayahNumber: ayahObj.number,
+              sec: clampedSec,
+              expiresAt: Date.now() + 2800
+            };
+            audio.currentTime = clampedSec;
+          }
+          audio.playbackRate = Number(state.settings.audioSpeed ?? 1);
+          audio.volume = Number(state.settings.audioVolume ?? 0.9);
+          await audio.play();
+          if (reqToken !== playRequestSeq) return;
+          audioState.isPlaying = true;
+          audioState.loadedProviderId = prov.id;
+          audioState.loadedSurah = targetSurah;
+          audioState.loadedAyah = ayahObj.number;
+          updateMediaSessionPlayback('playing');
+          syncMediaPositionState();
+          syncDockPlaybackButtons();
+          saveLastAudio({
+            surahNumber: audioState.surahNumber,
+            ayah: audioState.currentAyah,
+            globalNumber: audioState.globalNumber,
+            providerId: prov.id,
+            position: audio.currentTime || 0
+          });
+          if (uiStepPromise) {
+            uiStepPromise.then(() => {
+              if (reqToken === playRequestSeq) {
+                highlightAyah(audioState.surahNumber, audioState.currentAyah, !document.hidden);
+              }
+            });
+          }
+          return;
+        } catch {
+          // Fall back to URL loader if seeking on cached audio fails
+        }
+      }
+
+      const candidateUrls = getAyahAudioUrlsWithFallbacks({ surahNumber: targetSurah }, prov.id, state.settings.customAudioUrl);
+      const savedLast = getLastAudio();
+      const resumeOrResolver =
+        resumeTime > 0
+          ? resumeTime
+          : shouldSeekToAyah
+            ? (dur) => {
+                const timings = estimateSurahAyahTimings(bundle, dur, targetSurah);
+                return timings[clampedAyah - 1]?.start ?? 0;
+              }
+            : savedLast.surahNumber === targetSurah && savedLast.providerId === prov.id
+              ? Number(savedLast.position) || 0
+              : 0;
+      const seekMeta = shouldSeekToAyah
+        ? { surahNumber: targetSurah, ayahNumber: ayahObj.number }
+        : null;
+
+      try {
+        const ok = await playAudioUrlsWithFallback(candidateUrls, resumeOrResolver, reqToken, seekMeta);
+        if (!ok) return;
+        audioState.isPlaying = true;
+        audioState.loadedProviderId = prov.id;
+        audioState.loadedSurah = targetSurah;
+        audioState.loadedAyah = ayahObj.number;
+        updateMediaSessionPlayback('playing');
+        syncMediaPositionState();
+        syncDockPlaybackButtons();
+        saveLastAudio({
+          surahNumber: audioState.surahNumber,
+          ayah: audioState.currentAyah,
+          globalNumber: audioState.globalNumber,
+          providerId: prov.id,
+          position: audio.currentTime || 0
+        });
+        if (uiStepPromise) {
+          uiStepPromise.then(() => {
+            if (reqToken === playRequestSeq) {
+              highlightAyah(audioState.surahNumber, audioState.currentAyah, !document.hidden);
+            }
+          });
+        }
+      } catch {
+        if (reqToken === playRequestSeq) {
+          pendingSurahSeek = null;
+          audioState.isPlaying = false;
+          updateMediaSessionPlayback('paused');
+          syncDockPlaybackButtons();
+          showToast('تعذر تشغيل السورة. تأكد من الاتصال أو حمّلها للاستماع بدون نت.', 'error');
+        }
+      }
+      return;
+    }
+
     const ayahObj = await resolveAyahObj(targetSurah, ayahNum);
-    if (!ayahObj) return;
+    if (!ayahObj || reqToken !== playRequestSeq) return;
 
     audioState.surahNumber = ayahObj.surahNumber || targetSurah;
     audioState.currentAyah = ayahObj.number;
     audioState.globalNumber = ayahObj.globalNumber || null;
+    audioState.pageNumber = ayahObj.page || audioState.pageNumber || 1;
+    lastSyncedMushafPage = audioState.pageNumber;
 
-    if (onStepToAyah) {
-      await onStepToAyah(ayahObj);
+    // Non-blocking Mushaf UI flip so background tabs & locked screens advance audio immediately
+    let uiStepPromise = null;
+    if (pageHooks?.onStepToAyah) {
+      uiStepPromise = pageHooks.onStepToAyah(ayahObj).catch(() => null);
     }
 
-    const url = getAyahAudioUrl(ayahObj, state.settings.audioProvider, state.settings.customAudioUrl);
-    if (audio.src !== url) audio.src = url;
-    audio.playbackRate = Number(state.settings.audioSpeed ?? 1);
-    audio.volume = Number(state.settings.audioVolume ?? 0.9);
-    if (resumeTime > 0) audio.currentTime = resumeTime;
-
-    highlightAyah(audioState.surahNumber, audioState.currentAyah);
+    const candidateUrls = getAyahAudioUrlsWithFallbacks(ayahObj, prov.id, state.settings.customAudioUrl);
+    highlightAyah(audioState.surahNumber, audioState.currentAyah, !document.hidden);
+    updateMediaSession(audioState.surahNumber, audioState.currentAyah);
+    refreshOfflineButtonState(audioState.surahNumber);
     try {
-      await audio.play();
+      const ok = await playAudioUrlsWithFallback(candidateUrls, resumeTime, reqToken);
+      if (!ok) return;
       audioState.isPlaying = true;
-      if (els.playBtn) els.playBtn.textContent = 'إيقاف مؤقت';
+      audioState.loadedProviderId = prov.id;
+      audioState.loadedSurah = audioState.surahNumber;
+      audioState.loadedAyah = audioState.currentAyah;
+      updateMediaSessionPlayback('playing');
+      syncMediaPositionState();
+      syncDockPlaybackButtons();
       saveLastAudio({
         surahNumber: audioState.surahNumber,
         ayah: audioState.currentAyah,
         globalNumber: audioState.globalNumber,
+        providerId: prov.id,
         position: audio.currentTime || 0
       });
+      if (uiStepPromise) {
+        uiStepPromise.then(() => {
+          if (reqToken === playRequestSeq) {
+            highlightAyah(audioState.surahNumber, audioState.currentAyah, !document.hidden);
+          }
+        });
+      }
     } catch {
-      showToast('تعذر تشغيل الملف الصوتي. تحقق من الاتصال أو مصدر التلاوة في الإعدادات.', 'error');
+      if (reqToken === playRequestSeq) {
+        audioState.isPlaying = false;
+        updateMediaSessionPlayback('paused');
+        syncDockPlaybackButtons();
+        showToast('تعذر تشغيل الملف الصوتي. تحقق من الاتصال أو نزّل السورة بدون نت.', 'error');
+      }
     }
   }
 
   function togglePlayPause() {
+    const prov = getProvider();
+    const ctxSurah = pageHooks?.getContext?.()?.surahNumber || audioState.surahNumber;
+
+    // If audio is currently playing, always pause it cleanly on Play/Pause toggle
     if (audioState.isPlaying && !audio.paused) {
       audio.pause();
       audioState.isPlaying = false;
-      if (els.playBtn) els.playBtn.textContent = 'تشغيل';
-    } else if (audio.src && audio.paused) {
+      updateMediaSessionPlayback('paused');
+      syncDockPlaybackButtons();
+      return;
+    }
+
+    const isOnSurahPage = Boolean(pageHooks);
+    const isSameLoadedTrack =
+      Boolean(audio.src) &&
+      audioState.loadedProviderId === prov.id &&
+      (!isOnSurahPage ||
+        (audioState.loadedSurah === audioState.surahNumber && audioState.loadedAyah === audioState.currentAyah));
+
+    if (isSameLoadedTrack && audio.paused) {
       audio.play().then(() => {
         audioState.isPlaying = true;
-        if (els.playBtn) els.playBtn.textContent = 'إيقاف مؤقت';
-      }).catch(() => playAyah(audioState.currentAyah, 0, audioState.surahNumber));
+        updateMediaSessionPlayback('playing');
+        syncMediaPositionState();
+        syncDockPlaybackButtons();
+      }).catch(() => playAyah(audioState.currentAyah, 0, ctxSurah, { exactAyah: audioState.currentAyah > 1 }));
     } else {
-      playAyah(audioState.currentAyah, 0, audioState.surahNumber);
+      playAyah(audioState.currentAyah, 0, ctxSurah, { exactAyah: audioState.currentAyah > 1 });
     }
   }
 
   function stopAudio() {
-    audio.pause();
-    audio.currentTime = 0;
-    audioState.isPlaying = false;
-    if (els.playBtn) els.playBtn.textContent = 'تشغيل';
-    if (els.progress) els.progress.value = '0';
+    resetAudioElement();
   }
 
   async function stepAyah(delta) {
-    const bundle = await loadSurahBundle(audioState.surahNumber);
+    const bundle = await getCachedOrLoadSurahBundle(audioState.surahNumber);
     const nextNum = audioState.currentAyah + delta;
+    const exactOpts = isSurahMode() ? { exactAyah: true } : {};
+
     if (nextNum >= 1 && nextNum <= bundle.ayahs.length) {
-      await playAyah(nextNum, 0, audioState.surahNumber);
+      await playAyah(nextNum, 0, audioState.surahNumber, exactOpts);
       return;
     }
     if (delta > 0 && audioState.surahNumber < 114) {
-      await playAyah(1, 0, audioState.surahNumber + 1);
+      await playAyah(1, 0, audioState.surahNumber + 1, exactOpts);
       return;
     }
     if (delta < 0 && audioState.surahNumber > 1) {
-      const prevBundle = await loadSurahBundle(audioState.surahNumber - 1);
-      await playAyah(prevBundle.ayahs.length, 0, audioState.surahNumber - 1);
+      const prevBundle = await getCachedOrLoadSurahBundle(audioState.surahNumber - 1);
+      await playAyah(prevBundle.ayahs.length, 0, audioState.surahNumber - 1, exactOpts);
       return;
     }
     stopAudio();
   }
 
-  audio.addEventListener('timeupdate', () => {
-    if (audio.duration && els.progress) {
-      els.progress.value = String((audio.currentTime / audio.duration) * 100);
+  async function handleTrackEnded() {
+    if (isSurahMode()) {
+      if (audioState.repeatMode === 'single' || audioState.repeatMode === 'face') {
+        await playAyah(1, 0, audioState.surahNumber, { exactAyah: true });
+        return;
+      }
+      if (audioState.surahNumber < 114) {
+        await playAyah(1, 0, audioState.surahNumber + 1, { exactAyah: true });
+      } else {
+        stopAudio();
+      }
+      return;
     }
-    if (els.timeLabel) {
-      els.timeLabel.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
-    }
-    if (Math.floor(audio.currentTime) % 3 === 0) {
-      saveLastAudio({
-        surahNumber: audioState.surahNumber,
-        ayah: audioState.currentAyah,
-        globalNumber: audioState.globalNumber,
-        position: audio.currentTime
-      });
-    }
-  });
 
-  audio.addEventListener('ended', async () => {
-    const ctx = getContext();
     if (audioState.repeatMode === 'single') {
       await playAyah(audioState.currentAyah, 0, audioState.surahNumber);
       return;
     }
+
     if (audioState.repeatMode === 'face') {
-      const pageAyahs = ctx.ayahs || [];
-      const targetLoops = Math.max(1, Number(els.faceLoopCount?.value) || 3);
+      const ctx = pageHooks?.getContext?.();
+      let pageAyahs = ctx?.ayahs;
+      let pageNumber = ctx?.pageNumber || audioState.pageNumber || 1;
+      if (!pageAyahs?.length) {
+        const pData = await loadMushafPageData(pageNumber).catch(() => null);
+        pageAyahs = pData?.ayahs || [];
+      }
+      const targetLoops = Math.max(1, Number(pageHooks?.els?.faceLoopCount?.value) || audioState.faceLoopCount || 3);
+      audioState.faceLoopCount = targetLoops;
       const curIdx = pageAyahs.findIndex(
         (a) => a.surahNumber === audioState.surahNumber && a.number === audioState.currentAyah
       );
@@ -3238,16 +3821,20 @@ function initSurahAudioController({ meta, getContext, onStepToAyah }) {
       } else {
         audioState.faceRepeatDone = 0;
         stopAudio();
-        showToast(`تم إتمام تكرار الصفحة ${toArabicDigits(ctx.pageNumber)} (${toArabicDigits(targetLoops)} مرات)`, 'success');
+        showToast(`تم إتمام تكرار الصفحة ${toArabicDigits(pageNumber)} (${toArabicDigits(targetLoops)} مرات)`, 'success');
       }
       return;
     }
+
     if (audioState.repeatMode === 'range') {
-      const bundle = await loadSurahBundle(audioState.surahNumber);
+      const bundle = await getCachedOrLoadSurahBundle(audioState.surahNumber);
       const maxA = bundle.ayahs.length;
-      const start = Math.max(1, Math.min(maxA, Number(els.rangeStartInput?.value) || 1));
-      const end = Math.max(start, Math.min(maxA, Number(els.rangeEndInput?.value) || start));
-      const targetRepeats = Math.max(1, Number(els.rangeCountInput?.value) || 1);
+      const start = Math.max(1, Math.min(maxA, Number(pageHooks?.els?.rangeStartInput?.value) || audioState.rangeStart || 1));
+      const end = Math.max(start, Math.min(maxA, Number(pageHooks?.els?.rangeEndInput?.value) || audioState.rangeEnd || start));
+      const targetRepeats = Math.max(1, Number(pageHooks?.els?.rangeCountInput?.value) || audioState.rangeCount || 1);
+      audioState.rangeStart = start;
+      audioState.rangeEnd = end;
+      audioState.rangeCount = targetRepeats;
       if (audioState.currentAyah < end) {
         await playAyah(audioState.currentAyah + 1, 0, audioState.surahNumber);
       } else if (audioState.rangeRepeatDone + 1 < targetRepeats) {
@@ -3260,64 +3847,452 @@ function initSurahAudioController({ meta, getContext, onStepToAyah }) {
       }
       return;
     }
+
     await stepAyah(1);
-  });
+  }
 
-  els.playBtn?.addEventListener('click', togglePlayPause);
-  els.stopBtn?.addEventListener('click', stopAudio);
-  els.prevBtn?.addEventListener('click', () => stepAyah(-1));
-  els.nextBtn?.addEventListener('click', () => stepAyah(1));
-  els.seekBackBtn?.addEventListener('click', () => {
-    audio.currentTime = Math.max(0, audio.currentTime - 5);
-  });
-  els.seekFwdBtn?.addEventListener('click', () => {
-    if (audio.duration) audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
-  });
-  els.progress?.addEventListener('input', (e) => {
-    if (audio.duration) audio.currentTime = (Number(e.target.value) / 100) * audio.duration;
-  });
-  els.volume?.addEventListener('input', (e) => {
-    const val = Number(e.target.value);
-    audio.volume = val;
-    state.settings = saveSettings({ audioVolume: val });
-  });
-  els.speed?.addEventListener('change', (e) => {
-    const val = Number(e.target.value);
-    audio.playbackRate = val;
-    state.settings = saveSettings({ audioSpeed: val });
-  });
-  els.repeatMode?.addEventListener('change', (e) => {
-    audioState.repeatMode = e.target.value;
-    audioState.rangeRepeatDone = 0;
-    audioState.faceRepeatDone = 0;
-    state.settings = saveSettings({ repeatMode: audioState.repeatMode });
-    if (els.rangeBox) els.rangeBox.style.display = audioState.repeatMode === 'range' ? 'flex' : 'none';
-    if (els.faceLoopBox) els.faceLoopBox.style.display = audioState.repeatMode === 'face' ? 'flex' : 'none';
-  });
+  function ensureInitialized() {
+    if (initialized) return;
+    initialized = true;
 
-  if (els.rangeBox) els.rangeBox.style.display = audioState.repeatMode === 'range' ? 'flex' : 'none';
-  if (els.faceLoopBox) els.faceLoopBox.style.display = audioState.repeatMode === 'face' ? 'flex' : 'none';
-  highlightAyah(audioState.surahNumber, audioState.currentAyah, false);
+    audio.volume = Number(state.settings.audioVolume ?? 0.9);
+    audio.playbackRate = Number(state.settings.audioSpeed ?? 1);
+
+    audio.addEventListener('play', () => {
+      audioState.isPlaying = true;
+      updateMediaSessionPlayback('playing');
+      syncMediaPositionState();
+      syncDockPlaybackButtons();
+    });
+
+    audio.addEventListener('pause', () => {
+      audioState.isPlaying = false;
+      updateMediaSessionPlayback('paused');
+      syncMediaPositionState();
+      syncDockPlaybackButtons();
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      syncMediaPositionState();
+      if (pageHooks?.els?.timeLabel) {
+        pageHooks.els.timeLabel.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+      }
+      syncMiniBarUI();
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (audio.duration && pageHooks?.els?.progress) {
+        pageHooks.els.progress.value = String((audio.currentTime / audio.duration) * 100);
+      }
+      if (pageHooks?.els?.timeLabel) {
+        pageHooks.els.timeLabel.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+      }
+      const miniFill = document.getElementById('mini-audio-progress-fill');
+      const miniTime = document.getElementById('mini-audio-time');
+      if (miniFill && audio.duration) {
+        miniFill.style.width = `${Math.min(100, Math.max(0, (audio.currentTime / audio.duration) * 100)).toFixed(1)}%`;
+      }
+      if (miniTime) {
+        miniTime.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+      }
+
+      const now = Date.now();
+      if (now - lastPosUpdateAt > 4000) {
+        lastPosUpdateAt = now;
+        syncMediaPositionState();
+      }
+
+      if (
+        isSurahMode() &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 0 &&
+        audioState.loadedSurah === audioState.surahNumber
+      ) {
+        let seekPendingActive = false;
+        if (pendingSurahSeek && pendingSurahSeek.surahNumber === audioState.surahNumber) {
+          if (now > pendingSurahSeek.expiresAt || (!audio.seeking && Math.abs(audio.currentTime - pendingSurahSeek.sec) <= 2.5)) {
+            pendingSurahSeek = null;
+          } else {
+            seekPendingActive = true;
+          }
+        }
+
+        if (!seekPendingActive) {
+          const bundle = surahBundleMemCache.get(audioState.surahNumber);
+          if (!bundle) {
+            getCachedOrLoadSurahBundle(audioState.surahNumber).catch(() => null);
+          } else {
+            const timings = estimateSurahAyahTimings(bundle, audio.duration, audioState.surahNumber);
+            const estAyah = findAyahAtSurahTime(timings, audio.currentTime);
+            if (estAyah && estAyah !== audioState.currentAyah) {
+              const ayahObj = bundle.ayahs[estAyah - 1];
+              audioState.currentAyah = estAyah;
+              audioState.loadedAyah = estAyah;
+              audioState.globalNumber = ayahObj?.globalNumber || null;
+              if (ayahObj?.page && ayahObj.page !== audioState.pageNumber) {
+                audioState.pageNumber = ayahObj.page;
+                if (pageHooks?.onStepToAyah && ayahObj.page !== lastSyncedMushafPage) {
+                  lastSyncedMushafPage = ayahObj.page;
+                  pageHooks.onStepToAyah(ayahObj)
+                    .then(() => highlightAyah(audioState.surahNumber, audioState.currentAyah, !document.hidden))
+                    .catch(() => null);
+                }
+              }
+              highlightAyah(audioState.surahNumber, estAyah, !document.hidden);
+              if (now - lastMediaMetaAt > 1800) {
+                lastMediaMetaAt = now;
+                updateMediaSession(audioState.surahNumber, estAyah);
+              }
+            }
+          }
+        }
+      }
+
+      if (Math.floor(audio.currentTime) % 3 === 0) {
+        saveLastAudio({
+          surahNumber: audioState.surahNumber,
+          ayah: audioState.currentAyah,
+          globalNumber: audioState.globalNumber,
+          providerId: getProvider().id,
+          position: audio.currentTime
+        });
+      }
+    });
+
+    audio.addEventListener('ended', () => {
+      handleTrackEnded().catch(() => null);
+    });
+
+    if ('mediaSession' in navigator) {
+      const registerHandler = (action, fn) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, fn);
+        } catch {
+          // ignore unsupported action
+        }
+      };
+      registerHandler('play', () => {
+        if (audio.src && audio.paused) {
+          audio.play().catch(() => togglePlayPause());
+        } else {
+          togglePlayPause();
+        }
+      });
+      registerHandler('pause', () => {
+        audio.pause();
+      });
+      registerHandler('stop', () => stopAudio());
+      registerHandler('previoustrack', () => stepAyah(-1));
+      registerHandler('nexttrack', () => stepAyah(1));
+      registerHandler('seekbackward', (details) => {
+        audio.currentTime = Math.max(0, audio.currentTime - (details?.seekOffset || 10));
+        syncMediaPositionState();
+      });
+      registerHandler('seekforward', (details) => {
+        if (Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.min(audio.duration, audio.currentTime + (details?.seekOffset || 10));
+          syncMediaPositionState();
+        }
+      });
+      registerHandler('seekto', (details) => {
+        if (details?.seekTime != null && Number.isFinite(audio.duration)) {
+          audio.currentTime = Math.max(0, Math.min(audio.duration, details.seekTime));
+          syncMediaPositionState();
+        }
+      });
+    }
+
+    window.addEventListener('artaqi:cloud-sync', async () => {
+      const syncedProv = getProvider();
+      if (pageHooks?.els?.reciterSelect) {
+        const targetVal = syncedProv.id === 'everyayah' ? 'islamic_network' : syncedProv.id;
+        if (pageHooks.els.reciterSelect.value !== targetVal) {
+          pageHooks.els.reciterSelect.value = targetVal;
+        }
+      }
+      if (audioState.loadedProviderId && audioState.loadedProviderId !== syncedProv.id) {
+        resetAudioElement();
+      }
+      updateProviderModeUI();
+      highlightAyah(audioState.surahNumber, audioState.currentAyah, false);
+      await refreshOfflineButtonState(pageHooks?.getContext?.()?.surahNumber || audioState.surahNumber);
+    });
+  }
+
+  function bindSurahPage({ meta, getContext, onStepToAyah }) {
+    ensureInitialized();
+    state.quranMeta = meta;
+
+    const initialCtx = getContext();
+    const fallbackAyah = initialCtx.selectedAyah || initialCtx.ayahs[0] || {
+      surahNumber: initialCtx.surahNumber || 2,
+      number: 1,
+      globalNumber: 8,
+      face: 1,
+      page: initialCtx.pageNumber || 2
+    };
+
+    // Adopt the opened Surah/Ayah whenever audio is not currently actively playing
+    if (!audioState.isPlaying && audio.paused) {
+      audioState.surahNumber = Number(fallbackAyah.surahNumber) || audioState.surahNumber || 2;
+      audioState.currentAyah = Number(fallbackAyah.number) || audioState.currentAyah || 1;
+      audioState.globalNumber = Number(fallbackAyah.globalNumber) || audioState.globalNumber || null;
+      audioState.pageNumber = Number(fallbackAyah.page) || initialCtx.pageNumber || 2;
+    }
+
+    const els = {
+      dock: document.getElementById('surah-audio-dock'),
+      hideBtn: document.getElementById('audio-hide-btn'),
+      reopenFab: document.getElementById('audio-reopen-fab'),
+      toolbarToggleBtn: document.getElementById('surah-audio-toggle-btn'),
+      playBtn: document.getElementById('audio-play-btn'),
+      stopBtn: document.getElementById('audio-stop-btn'),
+      prevBtn: document.getElementById('audio-prev-btn'),
+      nextBtn: document.getElementById('audio-next-btn'),
+      seekBackBtn: document.getElementById('audio-seek-back-btn'),
+      seekFwdBtn: document.getElementById('audio-seek-fwd-btn'),
+      progress: document.getElementById('audio-progress-slider'),
+      timeLabel: document.getElementById('audio-time-label'),
+      currentLabel: document.getElementById('audio-current-ayah-label'),
+      modeNote: document.getElementById('audio-mode-note'),
+      offlineBtn: document.getElementById('audio-offline-btn'),
+      reciterSelect: document.getElementById('audio-reciter-select'),
+      volume: document.getElementById('audio-volume-slider'),
+      speed: document.getElementById('audio-speed-select'),
+      repeatMode: document.getElementById('audio-repeat-mode'),
+      faceLoopBox: document.getElementById('audio-face-loop-controls'),
+      faceLoopCount: document.getElementById('audio-face-loop-count'),
+      rangeBox: document.getElementById('audio-range-controls'),
+      rangeStartInput: document.getElementById('audio-range-start'),
+      rangeEndInput: document.getElementById('audio-range-end'),
+      rangeCountInput: document.getElementById('audio-range-count')
+    };
+
+    pageHooks = { getContext, onStepToAyah, els };
+
+    function setAudioDockHiddenState(hidden) {
+      const isHidden = Boolean(hidden);
+      els.dock?.classList.toggle('is-hidden', isHidden);
+      els.reopenFab?.classList.toggle('is-visible', isHidden);
+      if (els.toolbarToggleBtn) {
+        els.toolbarToggleBtn.textContent = isHidden ? 'إظهار المشغل' : 'إخفاء المشغل';
+      }
+      setAudioDockHidden(isHidden);
+    }
+
+    setAudioDockHiddenState(getAudioDockHidden());
+    els.hideBtn?.addEventListener('click', () => setAudioDockHiddenState(true));
+    els.reopenFab?.addEventListener('click', () => setAudioDockHiddenState(false));
+    els.toolbarToggleBtn?.addEventListener('click', () => {
+      const currentlyHidden = els.dock?.classList.contains('is-hidden');
+      setAudioDockHiddenState(!currentlyHidden);
+    });
+
+    if (els.volume) els.volume.value = String(audio.volume);
+    if (els.speed) els.speed.value = String(audio.playbackRate);
+    if (els.repeatMode) els.repeatMode.value = audioState.repeatMode;
+    if (els.faceLoopCount) els.faceLoopCount.value = String(audioState.faceLoopCount || 3);
+    if (els.rangeStartInput) els.rangeStartInput.value = String(audioState.rangeStart || 1);
+    if (els.rangeEndInput) els.rangeEndInput.value = String(audioState.rangeEnd || 5);
+    if (els.rangeCountInput) els.rangeCountInput.value = String(audioState.rangeCount || 3);
+    if (els.reciterSelect) {
+      const provId = state.settings.audioProvider === 'everyayah' ? 'islamic_network' : (state.settings.audioProvider || 'islamic_network');
+      els.reciterSelect.value = provId;
+    }
+
+    if (els.progress && audio.duration) {
+      els.progress.value = String((audio.currentTime / audio.duration) * 100);
+    }
+    if (els.timeLabel && audio.src) {
+      els.timeLabel.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+    }
+
+    els.reciterSelect?.addEventListener('change', async (e) => {
+      const nextProvider = e.target.value;
+      const wasPlaying = audioState.isPlaying && !audio.paused;
+      resetAudioElement();
+      state.settings = saveSettings({ audioProvider: nextProvider });
+      updateProviderModeUI();
+      const ctxSurah = getContext().surahNumber || audioState.surahNumber;
+      audioState.surahNumber = ctxSurah;
+      highlightAyah(audioState.surahNumber, audioState.currentAyah, false);
+      await refreshOfflineButtonState(ctxSurah);
+      const prov = getProvider();
+      showToast(`تم اختيار القارئ: ${prov.reciterName}`, 'success');
+      if (wasPlaying) {
+        await playAyah(audioState.currentAyah, 0, ctxSurah, { exactAyah: true });
+      }
+    });
+
+    els.offlineBtn?.addEventListener('click', async () => {
+      if (isDownloading) {
+        downloadAbortCtrl?.abort();
+        return;
+      }
+      const prov = getProvider();
+      const targetSurah = Number(getContext().surahNumber || audioState.surahNumber || 1);
+      const sMeta = meta.surahs[targetSurah - 1];
+      const alreadyCached = await isSurahAudioOffline(targetSurah, prov.id);
+
+      if (alreadyCached) {
+        askConfirm(
+          'حذف التلاوة المحفوظة',
+          `هل تريد حذف ملفات ${sMeta?.name || 'السورة'} (${prov.reciterName}) من الذاكرة بدون إنترنت؟`,
+          async () => {
+            await removeOfflineAudioPack(targetSurah, prov.id);
+            await refreshOfflineButtonState(targetSurah);
+            showToast('تم حذف التلاوة المحفوظة وتفريغ المساحة');
+          }
+        );
+        return;
+      }
+
+      isDownloading = true;
+      downloadAbortCtrl = new AbortController();
+      els.offlineBtn.textContent = 'جاري التحضير...';
+      try {
+        const bundle = await loadSurahBundle(targetSurah);
+        const urls = getSurahAudioUrls(bundle, targetSurah, prov.id, state.settings.customAudioUrl);
+        const pack = await downloadSurahAudioOffline({
+          surahNumber: targetSurah,
+          surahName: sMeta?.name || bundle.surah?.name,
+          providerId: prov.id,
+          reciterName: prov.reciterName,
+          urls,
+          signal: downloadAbortCtrl.signal,
+          onProgress: ({ completed, total }) => {
+            const pct = Math.round((completed / Math.max(1, total)) * 100);
+            if (pageHooks?.els?.offlineBtn) {
+              pageHooks.els.offlineBtn.textContent =
+                total === 1 ? 'جاري التنزيل... (إلغاء)' : `تنزيل ${toArabicDigits(pct)}٪ (إلغاء)`;
+            }
+          }
+        });
+        const mb = (pack.totalBytes / (1024 * 1024)).toFixed(1);
+        showToast(`تم حفظ ${pack.surahName} (${mb} MB) للاستماع بدون نت`, 'success');
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          showToast('تم إلغاء التنزيل');
+        } else {
+          showToast(err?.message || 'تعذر تنزيل السورة حاليًا', 'error');
+        }
+      } finally {
+        isDownloading = false;
+        downloadAbortCtrl = null;
+        await refreshOfflineButtonState(targetSurah);
+      }
+    });
+
+    els.playBtn?.addEventListener('click', togglePlayPause);
+    els.stopBtn?.addEventListener('click', stopAudio);
+    els.prevBtn?.addEventListener('click', () => stepAyah(-1));
+    els.nextBtn?.addEventListener('click', () => stepAyah(1));
+    els.seekBackBtn?.addEventListener('click', () => {
+      audio.currentTime = Math.max(0, audio.currentTime - 5);
+      syncMediaPositionState();
+    });
+    els.seekFwdBtn?.addEventListener('click', () => {
+      if (audio.duration) {
+        audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+        syncMediaPositionState();
+      }
+    });
+    els.progress?.addEventListener('input', (e) => {
+      if (audio.duration) {
+        audio.currentTime = (Number(e.target.value) / 100) * audio.duration;
+        syncMediaPositionState();
+      }
+    });
+    els.volume?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      audio.volume = val;
+      state.settings = saveSettings({ audioVolume: val });
+    });
+    els.speed?.addEventListener('change', (e) => {
+      const val = Number(e.target.value);
+      audio.playbackRate = val;
+      state.settings = saveSettings({ audioSpeed: val });
+      syncMediaPositionState();
+    });
+    els.repeatMode?.addEventListener('change', (e) => {
+      audioState.repeatMode = e.target.value;
+      audioState.rangeRepeatDone = 0;
+      audioState.faceRepeatDone = 0;
+      state.settings = saveSettings({ repeatMode: audioState.repeatMode });
+      updateProviderModeUI();
+    });
+    els.faceLoopCount?.addEventListener('change', (e) => {
+      audioState.faceLoopCount = Math.max(1, Number(e.target.value) || 3);
+    });
+    els.rangeStartInput?.addEventListener('change', (e) => {
+      audioState.rangeStart = Math.max(1, Number(e.target.value) || 1);
+    });
+    els.rangeEndInput?.addEventListener('change', (e) => {
+      audioState.rangeEnd = Math.max(1, Number(e.target.value) || 5);
+    });
+    els.rangeCountInput?.addEventListener('change', (e) => {
+      audioState.rangeCount = Math.max(1, Number(e.target.value) || 3);
+    });
+
+    updateProviderModeUI();
+    syncDockPlaybackButtons();
+    highlightAyah(audioState.surahNumber, audioState.currentAyah, false);
+    refreshOfflineButtonState(initialCtx.surahNumber || audioState.surahNumber);
+
+    return {
+      playAyah,
+      togglePlayPause,
+      stopAudio,
+      setAudioDockHiddenState,
+      isDockHidden: () => Boolean(els.dock?.classList.contains('is-hidden')),
+      reapplyHighlight: () =>
+        highlightAyah(audioState.surahNumber, audioState.currentAyah, audioState.isPlaying && !document.hidden),
+      syncActiveSurah: (surahNum) => {
+        if (!audioState.isPlaying && audio.paused) {
+          audioState.surahNumber = Number(surahNum) || audioState.surahNumber;
+          highlightAyah(audioState.surahNumber, audioState.currentAyah, false);
+        }
+        refreshOfflineButtonState(surahNum);
+      },
+      syncPausedTarget: (surahNum, ayahNum = 1, pageNum = null) => {
+        if (!audioState.isPlaying && audio.paused) {
+          audioState.surahNumber = Number(surahNum) || audioState.surahNumber;
+          audioState.currentAyah = Number(ayahNum) || 1;
+          if (pageNum) audioState.pageNumber = Number(pageNum);
+          highlightAyah(audioState.surahNumber, audioState.currentAyah, false);
+          syncDockPlaybackButtons();
+        }
+        refreshOfflineButtonState(surahNum || audioState.surahNumber);
+      },
+      getState: () => ({ ...audioState, paused: audio.paused, mode: getProvider().mode }),
+      setRange: (s, e, maxA = 286) => {
+        audioState.rangeStart = Number(s) || 1;
+        audioState.rangeEnd = Number(e) || audioState.rangeStart;
+        if (els.rangeStartInput) {
+          els.rangeStartInput.max = String(maxA);
+          els.rangeStartInput.value = String(s);
+        }
+        if (els.rangeEndInput) {
+          els.rangeEndInput.max = String(maxA);
+          els.rangeEndInput.value = String(e);
+        }
+      },
+      detach: () => {
+        pageHooks = null;
+      }
+    };
+  }
 
   return {
-    playAyah,
-    togglePlayPause,
-    stopAudio,
-    setAudioDockHiddenState,
-    isDockHidden: () => Boolean(els.dock?.classList.contains('is-hidden')),
-    reapplyHighlight: () => highlightAyah(audioState.surahNumber, audioState.currentAyah, false),
-    getState: () => ({ ...audioState, paused: audio.paused }),
-    setRange: (s, e, maxA = 286) => {
-      if (els.rangeStartInput) {
-        els.rangeStartInput.max = String(maxA);
-        els.rangeStartInput.value = String(s);
-      }
-      if (els.rangeEndInput) {
-        els.rangeEndInput.max = String(maxA);
-        els.rangeEndInput.value = String(e);
-      }
-    }
+    ensureInitialized,
+    bindSurahPage,
+    syncMiniBarVisibility: syncMiniBarUI,
+    stopAudio
   };
+})();
+
+function initSurahAudioController(opts) {
+  return globalAudioEngine.bindSurahPage(opts);
 }
 
 async function initSurahPage() {
@@ -3457,6 +4432,8 @@ async function initSurahPage() {
     }
   }
 
+  let audioCtrl = null;
+
   async function navigateToPage(nextPageNum, preferredSurahNum = null, highlightAyahObj = null) {
     const clampedPage = Math.max(1, Math.min(604, Number(nextPageNum) || 1));
     lastTurnDirection =
@@ -3484,10 +4461,13 @@ async function initSurahPage() {
     syncToolbarSelects();
     enhanceAllSelects();
     await renderMushaf(document.getElementById('surah-search-input')?.value || '');
+    const targetAyahNum = highlightAyahObj?.number || pageData.ayahs[0]?.number || 1;
+    const targetAyahSurah = highlightAyahObj?.surahNumber || pageData.ayahs[0]?.surahNumber || activeSurahNum;
+    audioCtrl?.syncPausedTarget?.(targetAyahSurah, targetAyahNum, activePageNum);
     lastTurnDirection = '';
   }
 
-  const audioCtrl = initSurahAudioController({
+  audioCtrl = initSurahAudioController({
     meta,
     getContext: () => ({
       surahNumber: activeSurahNum,
@@ -3581,7 +4561,7 @@ async function initSurahPage() {
           timerInterval = null;
           timerToggleBtn.textContent = 'بدء';
           await logActivity({ quranDelta: 1, label: 'إتمام جلسة مراجعة وحفظ' });
-          showToast('بارك الله في وقتك! انتهت جلسة الحفظ المحددة.', 'success');
+          showToast('انتهت جلسة الحفظ المحددة', 'success');
         }
       }, 1000);
     }
@@ -3749,10 +4729,10 @@ async function initSurahPage() {
               <div class="mushaf-page-bottombar">
                 <div class="mushaf-page-num-box" title="صفحة ${toArabicDigits(face.mushafPage)}">${toArabicDigits(face.mushafPage)}</div>
                 <div class="mushaf-bottom-dock">
-                  <button type="button" class="mushaf-dock-btn" data-toggle-surah-tools title="أدوات القراءة والبحث">▲ الأدوات</button>
+                  <button type="button" class="mushaf-dock-btn" data-toggle-surah-tools title="أدوات القراءة والبحث">الأدوات</button>
                   <button type="button" class="mushaf-dock-btn" data-page-tafsir="${face.mushafPage}" title="تفسير الصفحة">التفسير</button>
-                  <button type="button" class="mushaf-dock-btn is-accent" data-save-page-read="${face.mushafPage}" title="حفظ موضع القراءة">★ حفظ</button>
-                  <button type="button" class="mushaf-dock-btn" data-face-play="${face.startAyah}" data-face-end="${face.endAyah}" data-play-surah="${activeSurahNum}" title="استماع بالحصري">🎧 تلاوة</button>
+                  <button type="button" class="mushaf-dock-btn is-accent" data-save-page-read="${face.mushafPage}" title="حفظ موضع القراءة">حفظ</button>
+                  <button type="button" class="mushaf-dock-btn" data-face-play="${face.startAyah}" data-face-end="${face.endAyah}" data-play-surah="${activeSurahNum}" title="استماع للتلاوة">تلاوة</button>
                 </div>
                 <span style="font-size:0.8rem;color:var(--text-secondary);">الوجه ${toArabicDigits(face.faceNumber)}</span>
               </div>
@@ -3760,6 +4740,7 @@ async function initSurahPage() {
         })
         .join('');
       audioCtrl.reapplyHighlight();
+      audioCtrl.syncActiveSurah?.(activeSurahNum);
       return;
     }
 
@@ -3780,67 +4761,62 @@ async function initSurahPage() {
     const surahReadPercent = Math.min(100, Math.round((currentSurahPageOffset / sTotalPages) * 100));
 
     readerContainer.innerHTML = `
-      <section class="mushaf-face-section ${turnCls}" id="mushaf-page-${pageData.page}">
-        <div class="mushaf-page-topbar">
-          <div class="mushaf-ornate-plate">${esc(headerSurahsLabel || activeBundle.surah.name)}</div>
-          <div class="mushaf-topbar-meta">صفحة ${toArabicDigits(pageData.page)} · من ${toArabicDigits(firstAyah?.number || 1)} إلى ${toArabicDigits(lastAyah?.number || 1)}</div>
-          <div class="mushaf-topbar-left">
-            <div class="mushaf-ornate-plate">${esc(pageData.juzName)}</div>
-            <a href="/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-            </a>
+      <div class="mushaf-stage-shell" id="mushaf-stage-shell">
+        <button type="button" class="mushaf-side-nav is-prev" ${pageData.page <= 1 ? 'disabled' : ''} data-goto-page="${pageData.page - 1}" aria-label="الصفحة السابقة" title="الصفحة السابقة">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <section class="mushaf-face-section ${turnCls}" id="mushaf-page-${pageData.page}">
+          <div class="mushaf-page-topbar">
+            <div class="mushaf-ornate-plate">${esc(headerSurahsLabel || activeBundle.surah.name)}</div>
+            <div class="mushaf-topbar-meta">صفحة ${toArabicDigits(pageData.page)} · من ${toArabicDigits(firstAyah?.number || 1)} إلى ${toArabicDigits(lastAyah?.number || 1)}</div>
+            <div class="mushaf-topbar-left">
+              <div class="mushaf-ornate-plate">${esc(pageData.juzName)}</div>
+              <a href="/index.html" class="mushaf-page-backbtn" title="العودة للرئيسية" aria-label="العودة للرئيسية">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </a>
+            </div>
           </div>
-        </div>
-        <div class="mushaf-surah-progress-wrap" aria-label="التقدم في السورة الحالية">
-          <div class="mushaf-surah-progress-header">
-            <span>تقدمك في ${esc(activeBundle.surah.shortName)}: صفحة ${toArabicDigits(currentSurahPageOffset)} من ${toArabicDigits(sTotalPages)}</span>
-            <strong class="tabular-nums">${toArabicDigits(surahReadPercent)}٪</strong>
+          ${pageData.sections
+            .map((sec) => {
+              const firstSecAyah = sec.ayahs[0];
+              const prevSecQuarter =
+                firstSecAyah &&
+                firstSecAyah.surahNumber === activeSurahNum &&
+                firstSecAyah.number > 1
+                  ? activeBundle.ayahs[firstSecAyah.number - 2]?.hizbQuarter || null
+                  : null;
+              return `
+            ${
+              sec.startsOnPage
+                ? `<div class="mushaf-surah-banner">
+                    <span class="mushaf-surah-banner-title">${esc(sec.surah.name)}</span>
+                    <span class="mushaf-surah-banner-meta">${esc(sec.surah.revelationType)} · ${toArabicDigits(sec.surah.ayahCount)} آية</span>
+                  </div>`
+                : ''
+            }
+            ${sec.showBismillah ? `<div class="mushaf-bismillah">${esc(meta.bismillah)}</div>` : ''}
+            <div class="mushaf-ayahs-flow">
+              ${renderAyahFlowWithHizbMarkers(sec.ayahs, prevSecQuarter)}
+            </div>`;
+            })
+            .join('')}
+          <div class="mushaf-page-bottombar">
+            <div class="mushaf-page-num-box" title="صفحة ${toArabicDigits(pageData.page)}">${toArabicDigits(pageData.page)}</div>
+            <div class="mushaf-bottom-dock">
+              <button type="button" class="mushaf-dock-btn" data-toggle-surah-tools title="أدوات القراءة والبحث">الأدوات</button>
+              <button type="button" class="mushaf-dock-btn" data-page-tafsir="${pageData.page}" title="تفسير الصفحة">التفسير</button>
+              <button type="button" class="mushaf-dock-btn is-accent" data-save-page-read="${pageData.page}" title="حفظ موضع القراءة">حفظ</button>
+              <button type="button" class="mushaf-dock-btn" data-face-play="${firstAyah?.number || 1}" data-face-end="${lastAyah?.number || 1}" data-play-surah="${firstAyah?.surahNumber || activeSurahNum}" title="استماع لتلاوة الصفحة">تلاوة</button>
+            </div>
           </div>
-          <div class="mushaf-surah-progress-bar">
-            <div class="mushaf-surah-progress-fill" style="width:${surahReadPercent}%;"></div>
-          </div>
-        </div>
-        ${pageData.sections
-          .map((sec) => {
-            const firstSecAyah = sec.ayahs[0];
-            const prevSecQuarter =
-              firstSecAyah &&
-              firstSecAyah.surahNumber === activeSurahNum &&
-              firstSecAyah.number > 1
-                ? activeBundle.ayahs[firstSecAyah.number - 2]?.hizbQuarter || null
-                : null;
-            return `
-          ${
-            sec.startsOnPage
-              ? `<div class="mushaf-surah-banner">
-                  <span class="mushaf-surah-banner-title">${esc(sec.surah.name)}</span>
-                  <span class="mushaf-surah-banner-meta">${esc(sec.surah.revelationType)} · ${toArabicDigits(sec.surah.ayahCount)} آية</span>
-                </div>`
-              : ''
-          }
-          ${sec.showBismillah ? `<div class="mushaf-bismillah">${esc(meta.bismillah)}</div>` : ''}
-          <div class="mushaf-ayahs-flow">
-            ${renderAyahFlowWithHizbMarkers(sec.ayahs, prevSecQuarter)}
-          </div>`;
-          })
-          .join('')}
-        <div class="mushaf-page-bottombar">
-          <div class="mushaf-page-num-box" title="صفحة ${toArabicDigits(pageData.page)}">${toArabicDigits(pageData.page)}</div>
-          <div class="mushaf-bottom-dock">
-            <button type="button" class="mushaf-dock-btn" data-toggle-surah-tools title="أدوات القراءة والبحث">▲ الأدوات</button>
-            <button type="button" class="mushaf-dock-btn" data-page-tafsir="${pageData.page}" title="تفسير الصفحة">التفسير</button>
-            <button type="button" class="mushaf-dock-btn is-accent" data-save-page-read="${pageData.page}" title="حفظ موضع القراءة">★ حفظ</button>
-            <button type="button" class="mushaf-dock-btn" data-face-play="${firstAyah?.number || 1}" data-face-end="${lastAyah?.number || 1}" data-play-surah="${firstAyah?.surahNumber || activeSurahNum}" title="استماع للصفحة بالحصري">🎧 تلاوة</button>
-          </div>
-          <div class="mushaf-face-nav-pair">
-            <button type="button" class="btn btn-outline btn-sm" ${pageData.page <= 1 ? 'disabled' : ''} data-goto-page="${pageData.page - 1}">السابقة</button>
-            <button type="button" class="btn btn-primary btn-sm" ${pageData.page >= 604 ? 'disabled' : ''} data-goto-page="${pageData.page + 1}">التالية</button>
-          </div>
-        </div>
-        <div class="mushaf-swipe-hint">اسحب أفقيًا يمينًا أو يسارًا للتنقل بين صفحات المصحف</div>
-      </section>`;
+        </section>
+        <button type="button" class="mushaf-side-nav is-next" ${pageData.page >= 604 ? 'disabled' : ''} data-goto-page="${pageData.page + 1}" aria-label="الصفحة التالية" title="الصفحة التالية">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+      </div>`;
 
     audioCtrl.reapplyHighlight();
+    audioCtrl.syncActiveSurah?.(activeSurahNum);
     prefetchMushafNeighbors(pageData.page);
   }
 
@@ -3881,7 +4857,7 @@ async function initSurahPage() {
           <button type="button" class="btn btn-outline btn-sm" data-jump-mutashabih="${m.ayahNumbers[0]}" data-mutashabih-surah="${m.surahNumber || 2}">الانتقال للآية</button>
         </div>
         <div class="mutashabih-verse-box">
-          <div style="font-size:0.78rem;color:var(--green-light);margin-bottom:4px;">${esc(m.firstRef)}</div>
+          <div style="font-size:0.78rem;color:var(--green-text);margin-bottom:4px;">${esc(m.firstRef)}</div>
           <div style="font-family:var(--font-quran);font-size:1.28rem;line-height:1.95;">${esc(m.firstText)}</div>
         </div>
         <div class="mutashabih-verse-box">
@@ -4064,7 +5040,10 @@ async function initSurahPage() {
       const st = audioCtrl.getState();
       audioCtrl.setAudioDockHiddenState(false);
       audioCtrl.setRange(start, end);
-      if (st.surahNumber === playSurah && st.currentAyah >= start && st.currentAyah <= end && (st.isPlaying || !st.paused)) {
+      const isMatchingActive =
+        st.surahNumber === playSurah &&
+        (st.mode === 'surah' || (st.currentAyah >= start && st.currentAyah <= end));
+      if (isMatchingActive && (st.isPlaying || !st.paused)) {
         audioCtrl.togglePlayPause();
       } else {
         await audioCtrl.playAyah(start, 0, playSurah);
@@ -4105,7 +5084,7 @@ async function initSurahPage() {
 
   document.getElementById('ayah-act-play')?.addEventListener('click', () => {
     closeModal('ayah-action-modal');
-    audioCtrl.playAyah(selectedAyah.ayah, 0, selectedAyah.surahNumber);
+    audioCtrl.playAyah(selectedAyah.ayah, 0, selectedAyah.surahNumber, { exactAyah: true });
   });
   document.getElementById('ayah-act-tafsir')?.addEventListener('click', () => {
     closeModal('ayah-action-modal');
@@ -4271,7 +5250,7 @@ async function initSurahPage() {
               <button type="button" class="juz-index-card" data-idx-page="${j.startPage}" data-idx-surah="${j.startSurah}">
                 <strong style="font-family:var(--font-quran);font-size:1.12rem;color:var(--gold);">${esc(j.name)}</strong>
                 <span style="font-size:0.78rem;color:var(--text-secondary);">من ${esc(sMeta?.shortName || '')} (الآية ${toArabicDigits(j.startAyah)})</span>
-                <span style="font-size:0.75rem;color:var(--green-light);">صفحات ${toArabicDigits(j.startPage)}–${toArabicDigits(j.endPage)}</span>
+                <span style="font-size:0.75rem;color:var(--green-text);">صفحات ${toArabicDigits(j.startPage)}–${toArabicDigits(j.endPage)}</span>
               </button>`;
           })
           .join('')}
@@ -4401,10 +5380,12 @@ async function initSurahPage() {
     if (!ayahObj) return;
     viewMode = 'page';
     await navigateToPage(ayahObj.page, activeSurahNum, ayahObj);
+    audioCtrl?.syncPausedTarget?.(activeSurahNum, val, ayahObj.page);
     setTimeout(() => {
+      document.querySelectorAll('.ayah-span.is-focused').forEach((el) => el.classList.remove('is-focused'));
       const node = document.getElementById(`ayah-node-${activeSurahNum}-${val}`);
       if (node) {
-        node.classList.add('is-playing');
+        node.classList.add('is-focused');
         node.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }, 60);
@@ -4428,11 +5409,31 @@ async function initSurahPage() {
     setTimeout(() => document.getElementById(`ayah-node-${activeSurahNum}-${paramAyah}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
   }
 
-  // Touch swipe horizontal page turning in Mushaf page mode
+  // Live finger-tracking horizontal swipe page turning in Mushaf page mode
   if (readerContainer) {
     let swipeStartX = 0;
     let swipeStartY = 0;
     let swipeStartTime = 0;
+    let swipeAxis = null; // null | 'x' | 'y'
+    let swipeLastDx = 0;
+    let dragFaceEl = null;
+
+    const resetDragTransform = (animate = true) => {
+      if (!dragFaceEl) return;
+      const el = dragFaceEl;
+      dragFaceEl = null;
+      el.classList.remove('is-dragging');
+      if (animate) {
+        el.classList.add('is-snap-back');
+        el.style.transform = '';
+        el.style.opacity = '';
+        setTimeout(() => el.classList.remove('is-snap-back'), 240);
+      } else {
+        el.classList.remove('is-snap-back');
+        el.style.transform = '';
+        el.style.opacity = '';
+      }
+    };
 
     readerContainer.addEventListener(
       'touchstart',
@@ -4440,75 +5441,137 @@ async function initSurahPage() {
         if (viewMode !== 'page' || e.touches.length !== 1) return;
         if ((document.getElementById('surah-search-input')?.value || '').trim()) return;
         if (document.querySelector('.modal-backdrop.is-open')) return;
+        if (e.target.closest('button, a, input, select, .mushaf-side-nav')) return;
+
         swipeStartX = e.touches[0].clientX;
         swipeStartY = e.touches[0].clientY;
         swipeStartTime = Date.now();
+        swipeAxis = null;
+        swipeLastDx = 0;
+        dragFaceEl = readerContainer.querySelector('.mushaf-face-section');
       },
       { passive: true }
     );
 
     readerContainer.addEventListener(
-      'touchend',
-      async (e) => {
-        if (viewMode !== 'page' || !swipeStartTime || e.changedTouches.length !== 1) return;
-        const dt = Date.now() - swipeStartTime;
-        swipeStartTime = 0;
-        if (dt > 700) return;
-        if ((window.getSelection?.()?.toString() || '').trim().length > 0) return;
+      'touchmove',
+      (e) => {
+        if (viewMode !== 'page' || !swipeStartTime || !dragFaceEl || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - swipeStartX;
+        const dy = e.touches[0].clientY - swipeStartY;
 
-        const dx = e.changedTouches[0].clientX - swipeStartX;
-        const dy = e.changedTouches[0].clientY - swipeStartY;
-        if (Math.abs(dx) < 56 || Math.abs(dy) > Math.abs(dx) * 0.72) return;
-
-        let nextP = activePageNum;
-        if (dx < -56 && activePageNum < 604) nextP = activePageNum + 1;
-        else if (dx > 56 && activePageNum > 1) nextP = activePageNum - 1;
-        else return;
-
-        await navigateToPage(nextP);
-        const firstA = pageData.ayahs[0];
-        if (firstA) {
-          saveLastRead({
-            surahNumber: firstA.surahNumber,
-            ayah: firstA.number,
-            globalNumber: firstA.globalNumber,
-            face: firstA.face,
-            page: pageData.page
-          });
+        if (!swipeAxis) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx) * 0.9) {
+            swipeAxis = 'y';
+            return;
+          }
+          swipeAxis = 'x';
+          dragFaceEl.classList.remove('is-snap-back', 'is-turn-next', 'is-turn-prev');
+          dragFaceEl.classList.add('is-dragging');
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        if (swipeAxis === 'x') {
+          if ((window.getSelection?.()?.toString() || '').trim().length > 0) {
+            swipeStartTime = 0;
+            resetDragTransform(true);
+            return;
+          }
+          if (e.cancelable) e.preventDefault();
+          const atEdge = (dx < 0 && activePageNum >= 604) || (dx > 0 && activePageNum <= 1);
+          const clampedDx = atEdge
+            ? dx * 0.22
+            : Math.max(-180, Math.min(180, dx * 0.72));
+          swipeLastDx = dx;
+          dragFaceEl.style.transform = `translate3d(${clampedDx.toFixed(1)}px, 0, 0)`;
+          dragFaceEl.style.opacity = atEdge ? '0.94' : String(Math.max(0.72, 1 - Math.abs(clampedDx) / 380));
+        }
       },
-      { passive: true }
+      { passive: false }
     );
+
+    const finishSwipe = async (cancelled = false) => {
+      if (!swipeStartTime) return;
+      const dt = Date.now() - swipeStartTime;
+      const dx = swipeLastDx;
+      const wasHorizontal = swipeAxis === 'x';
+      swipeStartTime = 0;
+      swipeAxis = null;
+      swipeLastDx = 0;
+
+      if (cancelled || !wasHorizontal) {
+        resetDragTransform(true);
+        return;
+      }
+
+      const fastFlick = dt < 280 && Math.abs(dx) >= 26;
+      const enoughDist = Math.abs(dx) >= 48;
+      let nextP = activePageNum;
+      if ((fastFlick || enoughDist) && dx < 0 && activePageNum < 604) {
+        nextP = activePageNum + 1;
+      } else if ((fastFlick || enoughDist) && dx > 0 && activePageNum > 1) {
+        nextP = activePageNum - 1;
+      } else {
+        resetDragTransform(true);
+        return;
+      }
+
+      resetDragTransform(false);
+      await navigateToPage(nextP);
+      const firstA = pageData.ayahs[0];
+      if (firstA) {
+        saveLastRead({
+          surahNumber: firstA.surahNumber,
+          ayah: firstA.number,
+          globalNumber: firstA.globalNumber,
+          face: firstA.face,
+          page: pageData.page
+        });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    readerContainer.addEventListener('touchend', () => finishSwipe(false), { passive: true });
+    readerContainer.addEventListener('touchcancel', () => finishSwipe(true), { passive: true });
   }
 
-  document.addEventListener('keydown', async (e) => {
-    if (viewMode !== 'page') return;
-    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (document.querySelector('.modal-backdrop.is-open')) return;
+  document.addEventListener(
+    'keydown',
+    async (e) => {
+      if (viewMode !== 'page') return;
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (document.querySelector('.modal-backdrop.is-open')) return;
 
-    let nextP = activePageNum;
-    if (e.key === 'ArrowLeft' && activePageNum < 604) {
-      e.preventDefault();
-      nextP = activePageNum + 1;
-    } else if (e.key === 'ArrowRight' && activePageNum > 1) {
-      e.preventDefault();
-      nextP = activePageNum - 1;
-    } else {
-      return;
-    }
-    await navigateToPage(nextP);
-    const firstA = pageData.ayahs[0];
-    if (firstA) {
-      saveLastRead({
-        surahNumber: firstA.surahNumber,
-        ayah: firstA.number,
-        globalNumber: firstA.globalNumber,
-        face: firstA.face,
-        page: pageData.page
-      });
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      let nextP = activePageNum;
+      if (e.key === 'ArrowLeft' && activePageNum < 604) {
+        e.preventDefault();
+        nextP = activePageNum + 1;
+      } else if (e.key === 'ArrowRight' && activePageNum > 1) {
+        e.preventDefault();
+        nextP = activePageNum - 1;
+      } else {
+        return;
+      }
+      await navigateToPage(nextP);
+      const firstA = pageData.ayahs[0];
+      if (firstA) {
+        saveLastRead({
+          surahNumber: firstA.surahNumber,
+          ayah: firstA.number,
+          globalNumber: firstA.globalNumber,
+          face: firstA.face,
+          page: pageData.page
+        });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    { signal: getPageSignal() }
+  );
+
+  registerPageCleanup(() => {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    audioCtrl.detach();
   });
 }
 
@@ -4576,7 +5639,6 @@ async function initTasmee3Page() {
     counterBox.innerHTML = `
       <div id="tasmee3-face-header"></div>
       <div class="three-stage-card" style="height:260px;margin:14px 0;">
-        <div class="three-hud-top">مسبحة الارتقاء الثلاثية · ٣٣ خرزة</div>
         <div id="tasmee3-three-mount" class="three-canvas-mount"></div>
       </div>
       <div id="tasmee3-dynamic-body"></div>`;
@@ -4668,7 +5730,7 @@ async function initTasmee3Page() {
         ${
           count >= target
             ? `<div class="goal-celebration-banner">
-                <div style="font-weight:700;margin-bottom:4px;">✓ مبارك! أتممت ٣٣ تسميعًا لهذا الوجه</div>
+                <div style="font-weight:700;margin-bottom:4px;">✓ اكتمل هدف ٣٣ تسميعًا لهذا الوجه</div>
                 <div style="font-size:0.9rem;color:var(--text-secondary);">
                   التسميعات الإضافية: <strong class="tabular-nums" style="color:var(--gold);">${toArabicDigits(extraCount)}</strong> — العداد مستمر بلا سقف (${toArabicDigits(percent)}٪).
                 </div>
@@ -4712,9 +5774,8 @@ async function initTasmee3Page() {
         }
         document.querySelector('#tasmee3-dynamic-body .triplet-num')?.classList.add('counter-pop');
         if (updated.count === TASMEE3_TARGET) {
-          triggerGoldenCelebration(freshBtn || btn);
           if (state.settings.notifyGoal) {
-            showToast(`أحسنت! أتممت ٣٣ تسميعًا للوجه ${updated.title}`, 'success');
+            showToast(`اكتمل ٣٣ تسميعًا للوجه ${updated.title}`, 'success');
           }
         }
       });
@@ -4887,6 +5948,13 @@ async function initTasmee3Page() {
   });
 
   await renderTasmee3();
+
+  registerPageCleanup(() => {
+    if (threeTasmee3Ctrl?.destroy) {
+      threeTasmee3Ctrl.destroy();
+      threeTasmee3Ctrl = null;
+    }
+  });
 }
 
 /* ---------------- 4. Adhkar Hub & Details Pages ---------------- */
@@ -4910,13 +5978,17 @@ async function initAdhkarPage() {
     const percent = totalTarget > 0 ? Math.round((totalDone / totalTarget) * 100) : 0;
 
     cardsHtml.push(`
-      <a href="/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="card card-interactive" style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
-        <div>
-          <h2 style="font-family:var(--font-quran);font-size:1.38rem;margin-bottom:4px;">${esc(cat.title)}</h2>
-          <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:8px;">${esc(cat.description)}</p>
-          <div style="font-size:0.82rem;color:var(--green-primary);">${toArabicDigits(cat.items.length)} أذكار · المنجز ${toArabicDigits(totalDone)} / ${toArabicDigits(totalTarget)}</div>
+      <a href="/adhkar-details.html?category=${encodeURIComponent(cat.id)}" class="adhkar-hub-card ${percent >= 100 ? 'is-complete' : ''}">
+        <div class="adhkar-hub-head">
+          <h2 class="adhkar-hub-title">${esc(cat.title)}</h2>
+          <span class="adhkar-hub-count tabular-nums">${toArabicDigits(cat.items.length)} ذِكرًا</span>
         </div>
-        ${createProgressRingSVG({ percent, size: 78, strokeWidth: 7 })}
+        <div class="adhkar-hub-foot">
+          <div class="adhkar-hub-bar" aria-hidden="true">
+            <div class="adhkar-hub-bar-fill" style="width:${percent}%;"></div>
+          </div>
+          <span class="tabular-nums">${toArabicDigits(percent)}٪</span>
+        </div>
       </a>`);
   }
   grid.innerHTML = cardsHtml.join('');
@@ -4929,8 +6001,18 @@ async function initAdhkarDetailsPage() {
   const catId = params.get('category') || adhkar.categories[0].id;
   const category = adhkar.categories.find((c) => c.id === catId) || adhkar.categories[0];
 
+  document.title = `${category.title} — مَقْرَأَةُ ارْتَقِ`;
+
   const headerEl = document.getElementById('adhkar-details-header');
   const listEl = document.getElementById('adhkar-items-list');
+
+  let viewMode = 'focus'; // 'focus' | 'list'
+  let focusIndex = 0;
+  let initialIndexResolved = false;
+  let autoAdvanceTimer = null;
+
+  const RING_R = 25;
+  const RING_CIRC = 2 * Math.PI * RING_R;
 
   function calcCategoryStats(progress) {
     let totalTarget = 0;
@@ -4945,18 +6027,45 @@ async function initAdhkarDetailsPage() {
   }
 
   function updateHeaderProgress(progress) {
-    const { totalTarget, totalDone, percent } = calcCategoryStats(progress);
-    const ringHost = document.getElementById('adhkar-header-ring');
-    if (ringHost) {
-      ringHost.innerHTML = createProgressRingSVG({
-        percent,
-        size: 112,
-        strokeWidth: 9,
-        sublabel: percent >= 100 ? 'مكتمل' : `${toArabicDigits(totalDone)}/${toArabicDigits(totalTarget)}`
-      });
-    }
+    const { percent } = calcCategoryStats(progress);
+    const lineFill = document.getElementById('adhkar-progress-line-fill');
+    if (lineFill) lineFill.style.width = `${percent}%`;
     const undoBtn = document.getElementById('adhkar-undo-btn');
     if (undoBtn) undoBtn.disabled = !progress.history?.length;
+  }
+
+  function renderDhikrCardHTML(item, progress, favIdSet) {
+    const remaining = progress.counts[item.id] ?? item.count;
+    const done = Math.max(0, item.count - remaining);
+    const isDone = remaining === 0;
+    const fav = favIdSet.has(`dhikr-${item.id}`);
+    const ratio = item.count > 0 ? remaining / item.count : 0;
+    const dashOffset = (RING_CIRC * (1 - ratio)).toFixed(2);
+
+    return `
+      <article class="adhkar-reader-card ${isDone ? 'is-done' : ''}" data-dhikr-card="${esc(item.id)}" role="button" tabindex="0" aria-label="اضغط للذكر">
+        <div class="dhikr-text">${esc(item.text)}</div>
+        ${
+          item.virtue || item.reference
+            ? `<div class="adhkar-virtue">${item.virtue ? esc(item.virtue) : ''}${item.virtue && item.reference ? ' · ' : ''}${item.reference ? esc(item.reference) : ''}</div>`
+            : ''
+        }
+        <div class="adhkar-card-footer">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="adhkar-ring-btn ${isDone ? 'is-done' : ''}" aria-hidden="true">
+              <svg class="adhkar-ring-svg" viewBox="0 0 58 58">
+                <circle class="adhkar-ring-track" cx="29" cy="29" r="${RING_R}"></circle>
+                <circle class="adhkar-ring-fill" cx="29" cy="29" r="${RING_R}" stroke-dasharray="${RING_CIRC.toFixed(2)}" stroke-dashoffset="${dashOffset}"></circle>
+              </svg>
+              <span class="adhkar-ring-num tabular-nums">${isDone ? '✓' : toArabicDigits(remaining)}</span>
+            </span>
+            <span class="dhikr-done-count tabular-nums" style="font-size:0.84rem;color:var(--text-secondary);">
+              ${toArabicDigits(done)} / ${toArabicDigits(item.count)}
+            </span>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" data-fav-dhikr="${esc(item.id)}">${fav ? 'بالمفضلة' : 'مفضلة'}</button>
+        </div>
+      </article>`;
   }
 
   function updateSingleDhikrCard(item, progress) {
@@ -4965,42 +6074,61 @@ async function initAdhkarDetailsPage() {
     const remaining = progress.counts[item.id] ?? item.count;
     const done = Math.max(0, item.count - remaining);
     const isDone = remaining === 0;
+    const ratio = item.count > 0 ? remaining / item.count : 0;
+    const dashOffset = (RING_CIRC * (1 - ratio)).toFixed(2);
 
     card.classList.toggle('is-done', isDone);
-    const tapBtn = card.querySelector('[data-tap-dhikr]');
-    if (tapBtn) {
-      tapBtn.classList.toggle('is-done', isDone);
-      tapBtn.innerHTML = isDone
-        ? `<span>✓ مكتمل (${toArabicDigits(item.count)} / ${toArabicDigits(item.count)})</span>`
-        : `<span>اضغط للذكر · المتبقي <strong class="tabular-nums">${toArabicDigits(remaining)}</strong></span>`;
+    const ringBtn = card.querySelector('.adhkar-ring-btn');
+    if (ringBtn) {
+      ringBtn.classList.toggle('is-done', isDone);
+      const fill = ringBtn.querySelector('.adhkar-ring-fill');
+      if (fill) fill.setAttribute('stroke-dashoffset', dashOffset);
+      const num = ringBtn.querySelector('.adhkar-ring-num');
+      if (num) num.textContent = isDone ? '✓' : toArabicDigits(remaining);
     }
     const countLabel = card.querySelector('.dhikr-done-count');
     if (countLabel) {
-      countLabel.textContent = `المنجز: ${toArabicDigits(done)} / ${toArabicDigits(item.count)}`;
+      countLabel.textContent = `${toArabicDigits(done)} / ${toArabicDigits(item.count)}`;
     }
   }
 
   async function renderDetails() {
+    clearTimeout(autoAdvanceTimer);
     const progress = await getAdhkarCategoryProgress(category);
-    const { totalTarget, totalDone, percent } = calcCategoryStats(progress);
+    if (!initialIndexResolved) {
+      initialIndexResolved = true;
+      const firstIncomplete = category.items.findIndex((it) => (progress.counts[it.id] ?? it.count) > 0);
+      focusIndex = firstIncomplete >= 0 ? firstIncomplete : 0;
+    }
+    focusIndex = Math.max(0, Math.min(category.items.length - 1, focusIndex));
+
+    const { percent } = calcCategoryStats(progress);
 
     if (headerEl) {
       headerEl.innerHTML = `
-        <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;">
-          <div>
-            <a href="/adhkar.html" style="font-size:0.86rem;color:var(--green-primary);font-weight:600;">← العودة إلى أقسام الأذكار</a>
-            <h1 class="page-title" style="margin-top:4px;">${esc(category.title)}</h1>
-            <p class="page-subtitle">${esc(category.description)}</p>
-            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline btn-sm" id="adhkar-undo-btn" ${!progress.history?.length ? 'disabled' : ''}>تراجع عن آخر ضغطة</button>
-              <button type="button" class="btn btn-danger btn-sm" id="adhkar-reset-cat-btn">إعادة ضبط القسم</button>
-            </div>
+        <div class="adhkar-reader-top">
+          <div class="adhkar-progress-line" aria-hidden="true">
+            <div class="adhkar-progress-line-fill" id="adhkar-progress-line-fill" style="width:${percent}%;"></div>
           </div>
-          <div id="adhkar-header-ring">
-            ${createProgressRingSVG({ percent, size: 112, strokeWidth: 9, sublabel: percent >= 100 ? 'مكتمل' : `${toArabicDigits(totalDone)}/${toArabicDigits(totalTarget)}` })}
+          <div class="adhkar-reader-header">
+            <div>
+              <a href="/adhkar.html" class="adhkar-back-link">→ الأذكار</a>
+              <h1 class="page-title">${esc(category.title)}</h1>
+            </div>
+            <div class="adhkar-reader-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="adhkar-view-toggle-btn">
+                ${viewMode === 'focus' ? 'عرض الكل' : 'بطاقة ببطاقة'}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="adhkar-undo-btn" ${!progress.history?.length ? 'disabled' : ''}>تراجع</button>
+              <button type="button" class="btn btn-outline btn-sm" id="adhkar-reset-cat-btn">إعادة ضبط</button>
+            </div>
           </div>
         </div>`;
 
+      document.getElementById('adhkar-view-toggle-btn')?.addEventListener('click', async () => {
+        viewMode = viewMode === 'focus' ? 'list' : 'focus';
+        await renderDetails();
+      });
       document.getElementById('adhkar-undo-btn')?.addEventListener('click', async () => {
         await undoDhikrTap(category);
         await renderDetails();
@@ -5008,6 +6136,7 @@ async function initAdhkarDetailsPage() {
       document.getElementById('adhkar-reset-cat-btn')?.addEventListener('click', () => {
         askConfirm('إعادة ضبط الأذكار', `هل تريد تصفير عدادات ${category.title}؟`, async () => {
           await resetAdhkarCategory(category);
+          focusIndex = 0;
           await renderDetails();
           showToast('تمت إعادة ضبط القسم');
         });
@@ -5017,55 +6146,112 @@ async function initAdhkarDetailsPage() {
     if (listEl) {
       const allFavs = await getAllFavorites();
       const favIdSet = new Set(allFavs.map((f) => f.id));
-      const itemsHtml = [];
-      for (const item of category.items) {
-        const remaining = progress.counts[item.id] ?? item.count;
-        const done = Math.max(0, item.count - remaining);
-        const isDone = remaining === 0;
-        const fav = favIdSet.has(`dhikr-${item.id}`);
 
-        itemsHtml.push(`
-          <article class="dhikr-card ${isDone ? 'is-done' : ''}" data-dhikr-card="${esc(item.id)}">
-            <div class="dhikr-text">${esc(item.text)}</div>
-            <div class="dhikr-virtue">
-              ${item.virtue ? `<div><strong>الفضل:</strong> ${esc(item.virtue)}</div>` : ''}
-              <div style="font-size:0.8rem;margin-top:4px;opacity:0.85;">المصدر: ${esc(item.reference)}</div>
+      if (viewMode === 'focus') {
+        const currentItem = category.items[focusIndex];
+        listEl.innerHTML = `
+          <div class="adhkar-stage">
+            ${currentItem ? renderDhikrCardHTML(currentItem, progress, favIdSet) : ''}
+            <div class="adhkar-focus-nav">
+              <button type="button" class="btn btn-outline btn-sm" id="adhkar-focus-prev" ${focusIndex <= 0 ? 'disabled' : ''}>السابق</button>
+              <span class="adhkar-focus-counter">${toArabicDigits(focusIndex + 1)} / ${toArabicDigits(category.items.length)}</span>
+              <button type="button" class="btn btn-outline btn-sm" id="adhkar-focus-next" ${focusIndex >= category.items.length - 1 ? 'disabled' : ''}>التالي</button>
             </div>
-            <div class="dhikr-actions-row">
-              <button type="button" class="dhikr-tap-btn ${isDone ? 'is-done' : ''}" data-tap-dhikr="${esc(item.id)}">
-                ${
-                  isDone
-                    ? `<span>✓ مكتمل (${toArabicDigits(item.count)} / ${toArabicDigits(item.count)})</span>`
-                    : `<span>اضغط للذكر · المتبقي <strong class="tabular-nums">${toArabicDigits(remaining)}</strong></span>`
-                }
-              </button>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:0.85rem;color:var(--text-secondary);" class="tabular-nums dhikr-done-count">المنجز: ${toArabicDigits(done)} / ${toArabicDigits(item.count)}</span>
-                <button type="button" class="btn btn-outline btn-sm" data-fav-dhikr="${esc(item.id)}">${fav ? '★ بالمفضلة' : '☆ مفضلة'}</button>
-              </div>
-            </div>
-          </article>`);
+          </div>`;
+
+        document.getElementById('adhkar-focus-prev')?.addEventListener('click', async () => {
+          if (focusIndex > 0) {
+            focusIndex -= 1;
+            await renderDetails();
+          }
+        });
+        document.getElementById('adhkar-focus-next')?.addEventListener('click', async () => {
+          if (focusIndex < category.items.length - 1) {
+            focusIndex += 1;
+            await renderDetails();
+          }
+        });
+
+        const activeCard = listEl.querySelector('.adhkar-reader-card');
+        if (activeCard) {
+          let touchX = 0;
+          let touchY = 0;
+          let swiped = false;
+          activeCard.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            touchX = e.touches[0].clientX;
+            touchY = e.touches[0].clientY;
+            swiped = false;
+          }, { passive: true });
+          activeCard.addEventListener('touchend', async (e) => {
+            if (!e.changedTouches?.length) return;
+            const dx = e.changedTouches[0].clientX - touchX;
+            const dy = e.changedTouches[0].clientY - touchY;
+            if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+              swiped = true;
+              if (dx < 0 && focusIndex < category.items.length - 1) {
+                focusIndex += 1;
+                await renderDetails();
+              } else if (dx > 0 && focusIndex > 0) {
+                focusIndex -= 1;
+                await renderDetails();
+              }
+            }
+          }, { passive: true });
+          activeCard._wasSwiped = () => {
+            const val = swiped;
+            swiped = false;
+            return val;
+          };
+        }
+      } else {
+        listEl.innerHTML = `
+          <div class="adhkar-stage">
+            ${category.items.map((item) => renderDhikrCardHTML(item, progress, favIdSet)).join('')}
+          </div>`;
       }
-      listEl.innerHTML = itemsHtml.join('');
 
-      listEl.querySelectorAll('[data-tap-dhikr]').forEach((btn) =>
-        btn.addEventListener('click', async () => {
-          const itemId = btn.dataset.tapDhikr;
-          const item = category.items.find((x) => x.id === itemId);
-          const res = await tapDhikrItem(category, itemId);
-          if (item && res.progress) {
-            updateSingleDhikrCard(item, res.progress);
-            updateHeaderProgress(res.progress);
+      const handleCardTap = async (card) => {
+        if (card._wasSwiped?.()) return;
+        const itemId = card.dataset.dhikrCard;
+        const item = category.items.find((x) => x.id === itemId);
+        if (!item) return;
+        const res = await tapDhikrItem(category, itemId);
+        if (res.progress) {
+          updateSingleDhikrCard(item, res.progress);
+          updateHeaderProgress(res.progress);
+          const remAfter = res.progress.counts[itemId] ?? 0;
+          if (viewMode === 'focus' && remAfter === 0 && focusIndex < category.items.length - 1) {
+            clearTimeout(autoAdvanceTimer);
+            autoAdvanceTimer = setTimeout(async () => {
+              if (focusIndex < category.items.length - 1) {
+                focusIndex += 1;
+                await renderDetails();
+              }
+            }, 340);
           }
-          if (res.justCompletedCategory) {
-            triggerGoldenCelebration(btn);
-            showToast(`أحسنت، أتممت ${category.title} كاملة!`, 'success');
+        }
+        if (res.justCompletedCategory) {
+          showToast(`اكتمل قسم ${category.title}`, 'success');
+        }
+      };
+
+      listEl.querySelectorAll('[data-dhikr-card]').forEach((card) => {
+        card.addEventListener('click', async (e) => {
+          if (e.target.closest('[data-fav-dhikr]')) return;
+          await handleCardTap(card);
+        });
+        card.addEventListener('keydown', async (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            await handleCardTap(card);
           }
-        })
-      );
+        });
+      });
 
       listEl.querySelectorAll('[data-fav-dhikr]').forEach((btn) =>
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
           const item = category.items.find((x) => x.id === btn.dataset.favDhikr);
           if (!item) return;
           const added = await toggleFavorite({
@@ -5076,7 +6262,7 @@ async function initAdhkarDetailsPage() {
             subtitle: item.text,
             extra: { categoryId: category.id }
           });
-          btn.textContent = added ? '★ بالمفضلة' : '☆ مفضلة';
+          btn.textContent = added ? 'بالمفضلة' : 'مفضلة';
           showToast(added ? 'تم حفظ الذكر في المفضلة' : 'تمت إزالة الذكر من المفضلة', 'success');
         })
       );
@@ -5084,6 +6270,10 @@ async function initAdhkarDetailsPage() {
   }
 
   await renderDetails();
+
+  registerPageCleanup(() => {
+    clearTimeout(autoAdvanceTimer);
+  });
 }
 
 /* ---------------- 5. Achievements Page (achievements.html) ---------------- */
@@ -5159,7 +6349,7 @@ async function initAchievementsPage() {
         <h3 style="font-family:var(--font-quran);font-size:1.3rem;margin-bottom:14px;">النشاط اليومي (آخر ٧ أيام مسجلة)</h3>
         ${
           recentActivities.length
-            ? `<div style="display:flex;align-items:flex-end;gap:12px;height:160px;padding-top:16px;">
+            ? `<div class="achievements-week-bars" style="display:flex;align-items:flex-end;gap:12px;height:160px;padding-top:16px;">
                 ${recentActivities
                   .map((act) => {
                     const total = (act.tasmee3Count || 0) + (act.adhkarTaps || 0);
@@ -5198,6 +6388,17 @@ async function initAchievementsPage() {
       )
       .join('');
   }
+
+  document.getElementById('achievements-share-card-btn')?.addEventListener('click', () => {
+    openShareCardModal({
+      title: 'بطاقة إنجازي في مقرأة ارتقِ',
+      badgeLabel: `حفظ وتلاوة · ${toArabicDigits(unlockedCount)} شارة`,
+      mainText: `أتممت بحمد الله ${toArabicDigits(stats.totalTasmee3)} تسميعًا و${toArabicDigits(stats.quranPagesCompleted)} صفحة متقنة بنسبة ${toArabicDigits(stats.quranMemorizationPercent)}٪، وداومت ${toArabicDigits(stats.streakDays)} يومًا`,
+      footerRight: 'مَقْرَأَةُ ارْتَقِ',
+      footerLeft: `${toArabicDigits(stats.completedSurahsCount)} سورة مكتملة`,
+      filename: 'artaqi-achievements-summary.png'
+    });
+  });
 }
 
 /* ---------------- 6. Settings Page (settings.html) ---------------- */
@@ -5215,7 +6416,7 @@ function renderSettingsAccountCard() {
           ${user.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer" style="width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);" />` : ''}
           <div>
             <h2 style="font-family:var(--font-quran);font-size:1.35rem;">${esc(user.displayName || 'حسابك السحابي')}</h2>
-            <div style="font-size:0.85rem;color:var(--text-secondary);">${esc(user.email || '')} · <span style="color:var(--green-light);">مزامنة سحابية نشطة</span></div>
+            <div style="font-size:0.85rem;color:var(--text-secondary);">${esc(user.email || '')} · <span style="color:var(--green-text);">مزامنة سحابية نشطة</span></div>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -5276,8 +6477,9 @@ async function initSettingsPage() {
   setVal('set-audio-volume', s.audioVolume);
   setVal('set-audio-speed', s.audioSpeed);
   setVal('set-audio-repeat', s.repeatMode);
-  setVal('set-audio-provider', s.audioProvider);
+  setVal('set-audio-provider', s.audioProvider === 'everyayah' ? 'islamic_network' : s.audioProvider);
   setVal('set-custom-audio-url', s.customAudioUrl);
+  setVal('set-khatma-daily-pages', s.khatmaDailyPages || 2);
   setVal('set-notify-days', s.notifyTasmee3Days);
   setVal('set-notify-goal', s.notifyGoal);
   setVal('set-notify-adhkar', s.notifyAdhkar);
@@ -5285,10 +6487,26 @@ async function initSettingsPage() {
   const fontValLabel = document.getElementById('set-font-size-label');
   if (fontValLabel) fontValLabel.textContent = `${toArabicDigits(s.fontSize)} px`;
 
+  const notifBtn = document.getElementById('request-browser-notif-btn');
+  const syncNotifBtnLabel = () => {
+    if (!notifBtn) return;
+    if ('Notification' in window && Notification.permission === 'granted' && state.settings.notificationsEnabled) {
+      notifBtn.textContent = '✓ التنبيهات مفعّلة';
+      notifBtn.classList.add('btn-primary');
+      notifBtn.classList.remove('btn-outline');
+    } else {
+      notifBtn.textContent = 'تفعيل الإذن';
+      notifBtn.classList.remove('btn-primary');
+      notifBtn.classList.add('btn-outline');
+    }
+  };
+  syncNotifBtnLabel();
+
   const updateAndApply = (patch) => {
     state.settings = saveSettings(patch);
     applySettingsToDOM(state.settings);
     updateNotificationsBadge();
+    syncNotifBtnLabel();
   };
 
   document.getElementById('set-theme-select')?.addEventListener('change', (e) => updateAndApply({ theme: e.target.value }));
@@ -5305,6 +6523,7 @@ async function initSettingsPage() {
   document.getElementById('set-audio-repeat')?.addEventListener('change', (e) => updateAndApply({ repeatMode: e.target.value }));
   document.getElementById('set-audio-provider')?.addEventListener('change', (e) => updateAndApply({ audioProvider: e.target.value }));
   document.getElementById('set-custom-audio-url')?.addEventListener('change', (e) => updateAndApply({ customAudioUrl: e.target.value.trim() }));
+  document.getElementById('set-khatma-daily-pages')?.addEventListener('change', (e) => updateAndApply({ khatmaDailyPages: Number(e.target.value) || 2 }));
   document.getElementById('set-notify-days')?.addEventListener('change', (e) => updateAndApply({ notifyTasmee3Days: e.target.checked }));
   document.getElementById('set-notify-goal')?.addEventListener('change', (e) => updateAndApply({ notifyGoal: e.target.checked }));
   document.getElementById('set-notify-adhkar')?.addEventListener('change', (e) => updateAndApply({ notifyAdhkar: e.target.checked }));
@@ -5316,7 +6535,17 @@ async function initSettingsPage() {
     }
     const perm = await Notification.requestPermission();
     updateAndApply({ notificationsEnabled: perm === 'granted' });
-    showToast(perm === 'granted' ? 'تم تفعيل إشعارات المتصفح' : 'لم يتم السماح بالإشعارات');
+    if (perm === 'granted') {
+      showToast('تم تفعيل إشعارات المتصفح بنجاح', 'success');
+      triggerLocalBrowserNotification(
+        'تنبيهات مَقْرَأَةُ ارْتَقِ مفعّلة',
+        'ستصلك تنبيهات الأذكار ومواعيد التسميع ومواقيت الصلاة تلقائيًا.',
+        '/index.html'
+      );
+      runSmartNotificationTick();
+    } else {
+      showToast('لم يتم السماح بالإشعارات من المتصفح', 'error');
+    }
   });
 
   const backupStatusEl = document.getElementById('local-backup-status');
@@ -5379,6 +6608,72 @@ async function initSettingsPage() {
       setTimeout(() => window.location.reload(), 500);
     });
   });
+
+  function renderOfflineAudioManager() {
+    const box = document.getElementById('settings-offline-audio-card');
+    if (!box) return;
+    const packs = listOfflineAudioPacks();
+    const totalBytes = packs.reduce((sum, p) => sum + (Number(p.totalBytes) || 0), 0);
+    const totalMb = (totalBytes / (1024 * 1024)).toFixed(1);
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div>
+          <h2 style="font-family:var(--font-quran);font-size:1.35rem;">التلاوات المحفوظة للاستماع بدون إنترنت</h2>
+          <p style="font-size:0.85rem;color:var(--text-secondary);">
+            يمكنك تنزيل أي سورة من صفحة المصحف عبر زر «تنزيل بدون نت» لتشغيلها في أي وقت دون اتصال بالإنترنت.
+          </p>
+        </div>
+        ${
+          packs.length
+            ? `<div style="display:flex;align-items:center;gap:8px;">
+                <span class="tabular-nums" style="font-size:0.84rem;color:var(--gold);font-weight:700;">المساحة: ${totalMb} MB</span>
+                <button type="button" class="btn btn-danger btn-sm" id="offline-audio-clear-all-btn">حذف الكل</button>
+              </div>`
+            : ''
+        }
+      </div>
+      ${
+        packs.length
+          ? `<div style="display:grid;gap:10px;">
+              ${packs
+                .map((p) => {
+                  const mb = ((Number(p.totalBytes) || 0) / (1024 * 1024)).toFixed(1);
+                  return `
+                    <div class="review-queue-item">
+                      <div>
+                        <div style="font-weight:700;">${esc(p.surahName)} · <span style="color:var(--gold);">${esc(p.reciterName)}</span></div>
+                        <div style="font-size:0.78rem;color:var(--text-secondary);" class="tabular-nums">${mb} MB · ${toArabicDigits(p.fileCount || 1)} ملف</div>
+                      </div>
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <a href="/surah.html?surah=${p.surahNumber}" class="btn btn-outline btn-sm">تشغيل</a>
+                        <button type="button" class="btn btn-danger btn-sm" data-remove-offline-surah="${p.surahNumber}" data-remove-offline-provider="${esc(p.providerId)}">حذف</button>
+                      </div>
+                    </div>`;
+                })
+                .join('')}
+            </div>`
+          : '<div class="empty-state" style="padding:18px;">لا توجد تلاوات منزّلة بعد. افتح أي سورة واختر القارئ ثم اضغط "تنزيل بدون نت".</div>'
+      }`;
+
+    document.getElementById('offline-audio-clear-all-btn')?.addEventListener('click', () => {
+      askConfirm('حذف جميع التلاوات المحفوظة', 'هل تريد حذف جميع الملفات الصوتية المخزنة بدون إنترنت؟', async () => {
+        await clearAllOfflineAudio();
+        renderOfflineAudioManager();
+        showToast('تم تفريغ التلاوات المحفوظة');
+      });
+    });
+
+    box.querySelectorAll('[data-remove-offline-surah]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        await removeOfflineAudioPack(Number(btn.dataset.removeOfflineSurah), btn.dataset.removeOfflineProvider);
+        renderOfflineAudioManager();
+        showToast('تم حذف السورة من الذاكرة المحلية');
+      })
+    );
+  }
+
+  renderOfflineAudioManager();
 }
 
 /* ---------------- 7. Favorites Page (favorites.html) ---------------- */
@@ -5497,12 +6792,25 @@ async function initFavoritesPage() {
         if (!ayahObj) return;
 
         playingFavId = favId;
-        previewAudio.src = getAyahAudioUrl(ayahObj, state.settings.audioProvider, state.settings.customAudioUrl);
-        previewAudio.play().then(syncFavPlayButtons).catch(() => {
+        const favUrls = getAyahAudioUrlsWithFallbacks(ayahObj, state.settings.audioProvider, state.settings.customAudioUrl);
+        let playedOk = false;
+        for (const u of favUrls) {
+          try {
+            previewAudio.src = u;
+            await previewAudio.play();
+            playedOk = true;
+            break;
+          } catch {
+            // try next mirror
+          }
+        }
+        if (playedOk) {
+          syncFavPlayButtons();
+        } else {
           playingFavId = null;
           syncFavPlayButtons();
           showToast('تعذر تشغيل التلاوة', 'error');
-        });
+        }
       })
     );
 
@@ -5519,6 +6827,12 @@ async function initFavoritesPage() {
   );
 
   await renderFavorites();
+
+  registerPageCleanup(() => {
+    previewAudio.pause();
+    previewAudio.removeAttribute('src');
+    playingFavId = null;
+  });
 }
 
 /* ---------------- 8. Notes Page (notes.html) ---------------- */
@@ -5709,8 +7023,8 @@ async function initPrayersPage() {
       heroEl.innerHTML = `
         <div class="prayer-hero-top">
           <div style="flex:1;min-width:240px;">
-            <div class="fajr-window-pill">✦ ${esc(ctx.window.badge)}</div>
-            <h2 style="font-family:var(--font-quran);font-size:1.58rem;margin-top:8px;">${esc(ctx.window.title)}</h2>
+            <div style="font-size:0.84rem;font-weight:600;color:var(--green-text);">${esc(ctx.window.badge)}</div>
+            <h2 style="font-family:var(--font-quran);font-size:1.58rem;margin-top:6px;">${esc(ctx.window.title)}</h2>
             <p style="font-size:0.9rem;color:var(--text-secondary);margin-top:4px;line-height:1.7;">${esc(ctx.window.subtitle)}</p>
             <div style="margin-top:12px;">
               <a href="${esc(ctx.window.adhkarHref)}" class="btn btn-gold btn-sm">${esc(ctx.window.adhkarLabel)}</a>
@@ -5760,7 +7074,6 @@ async function initPrayersPage() {
                     </div>
                     <div style="display:flex;align-items:center;gap:10px;">
                       <strong class="tabular-nums" style="font-size:1.05rem;color:var(--text-secondary);">${esc(pt.formatted)}</strong>
-                      <span style="font-size:0.78rem;padding:4px 10px;border-radius:999px;background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-secondary);">إشراق</span>
                     </div>
                   </div>`;
               }
@@ -5771,7 +7084,7 @@ async function initPrayersPage() {
                   <div>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <strong style="font-family:var(--font-quran);font-size:1.22rem;">${esc(pt.label)}</strong>
-                      ${isNext ? '<span style="font-size:0.74rem;padding:2px 8px;border-radius:999px;background:var(--gold-soft);color:var(--gold);font-weight:700;">الصلاة القادمة</span>' : ''}
+                      ${isNext ? '<span style="font-size:0.78rem;color:var(--gold);font-weight:700;">· الصلاة القادمة</span>' : ''}
                     </div>
                     <div style="font-size:0.82rem;color:var(--text-secondary);">الأذان: <strong class="tabular-nums">${esc(pt.formatted)}</strong></div>
                   </div>
@@ -5789,8 +7102,7 @@ async function initPrayersPage() {
           const updated = await toggleRoutineItem(key);
           const allDone = DAILY_PRAYERS_META.every((p) => Boolean(updated[p.key]));
           if (allDone && updated[key]) {
-            triggerGoldenCelebration(btn);
-            showToast('ما شاء الله! أتممت الصلوات الخمس اليوم', 'success');
+            showToast('تم تسجيل الصلوات الخمس اليوم', 'success');
           }
           updateNotificationsBadge();
           await renderPageRoutineStrip();
@@ -5800,16 +7112,19 @@ async function initPrayersPage() {
     }
 
     if (locationCard) {
-      const matchedPreset = PRESET_CITIES.find(
-        (c) => Math.abs(c.lat - ctx.location.lat) < 0.05 && Math.abs(c.lng - ctx.location.lng) < 0.05
-      );
+      const matchedPreset =
+        ctx.location.source === 'gps'
+          ? null
+          : PRESET_CITIES.find(
+              (c) => Math.abs(c.lat - ctx.location.lat) < 0.05 && Math.abs(c.lng - ctx.location.lng) < 0.05
+            );
       locationCard.innerHTML = `
         <h2 style="font-family:var(--font-quran);font-size:1.38rem;margin-bottom:6px;">الموقع الجغرافي واتجاه القبلة</h2>
         <div style="padding:12px 14px;background:var(--bg-secondary);border-radius:14px;border:1px solid var(--border-color);margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="color:var(--gold);">${esc(ctx.location.city)}</strong>
-            <span style="font-size:0.76rem;padding:2px 9px;border-radius:999px;background:var(--green-soft);color:var(--green-light);">
-              ${ctx.location.source === 'gps' ? 'محدّد عبر GPS' : ctx.location.source === 'manual' ? 'اختيار يدوي' : 'تلقائي حسب المنطقة'}
+            <span style="font-size:0.8rem;color:var(--green-text);">
+              ${ctx.location.source === 'gps' ? 'تحديد عبر GPS' : ctx.location.source === 'manual' ? 'اختيار يدوي' : 'تلقائي حسب المنطقة'}
             </span>
           </div>
           <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;" class="tabular-nums">
@@ -5818,14 +7133,15 @@ async function initPrayersPage() {
         </div>
 
         <button type="button" class="btn btn-primary" id="prayers-gps-btn" style="width:100%;margin-bottom:14px;">
-          📍 تحديد موقعي تلقائيًا (GPS)
+          تحديد موقعي تلقائيًا (GPS)
         </button>
+        <div id="prayers-gps-note" class="prayer-gps-note" hidden></div>
 
         <div style="display:grid;gap:12px;">
           <div>
             <label for="prayers-city-select" style="display:block;font-size:0.84rem;color:var(--text-secondary);margin-bottom:5px;">أو اختر مدينتك يدويًا:</label>
             <select id="prayers-city-select" class="select-control" style="width:100%;">
-              ${!matchedPreset ? `<option value="custom" selected>${esc(ctx.location.city)} (إحداثيات محفوظة)</option>` : ''}
+              ${!matchedPreset ? `<option value="custom" selected>${esc(ctx.location.city)} ${ctx.location.source === 'gps' ? '(موقع GPS)' : '(إحداثيات محفوظة)'}</option>` : ''}
               ${PRESET_CITIES.map(
                 (c) => `<option value="${c.id}" ${matchedPreset?.id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`
               ).join('')}
@@ -5850,6 +7166,7 @@ async function initPrayersPage() {
 
         <div class="qibla-compass-wrap" aria-label="اتجاه القبلة">
           <div class="qibla-compass-ring" title="اتجاه الكعبة المشرفة">
+            <span class="qibla-north-mark" aria-hidden="true">ش</span>
             <svg class="qibla-needle" viewBox="0 0 48 48" style="transform:rotate(${qibla.degrees}deg);" aria-hidden="true">
               <polygon points="24,4 30,24 24,20 18,24" fill="#D49E32"/>
               <polygon points="24,44 29,24 24,27 19,24" fill="#6E8277"/>
@@ -5859,7 +7176,7 @@ async function initPrayersPage() {
           <div>
             <div style="font-weight:700;font-size:1rem;">اتجاه القبلة نحو الكعبة المشرفة</div>
             <div style="font-size:0.9rem;color:var(--gold);font-weight:700;margin-top:2px;" class="tabular-nums">
-              ${toArabicDigits(qibla.degrees)}° (${esc(qibla.directionLabel)})
+              ${qibla.atKaaba ? esc(qibla.directionLabel) : `${toArabicDigits(qibla.degrees)}° (${esc(qibla.directionLabel)})`}
             </div>
             <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">مقاسًا باتجاه عقارب الساعة من الشمال الحقيقي</div>
           </div>
@@ -5877,6 +7194,7 @@ async function initPrayersPage() {
           state.settings = saveSettings({
             prayerLocation: {
               ...gpsLoc,
+              ianaTz: null,
               asrSchool: ctx.location.asrSchool || 'shafi'
             }
           });
@@ -5884,12 +7202,14 @@ async function initPrayersPage() {
           updateNotificationsBadge();
           await renderPrayersPage();
         } catch (err) {
-          showToast(
-            err?.code === 1
-              ? 'تم رفض إذن الموقع؛ يمكنك اختيار مدينتك من القائمة بالأسفل'
-              : err?.message || 'تعذر تحديد الموقع حاليًا؛ اختر مدينتك يدويًا',
-            'error'
-          );
+          const msg =
+            err?.message || 'تعذر تحديد الموقع حاليًا؛ يمكنك اختيار مدينتك من القائمة بالأسفل.';
+          showToast(msg, 'error');
+          const noteEl = document.getElementById('prayers-gps-note');
+          if (noteEl) {
+            noteEl.textContent = msg;
+            noteEl.hidden = false;
+          }
           gpsBtn.disabled = false;
           gpsBtn.textContent = origText;
         }
@@ -5904,6 +7224,7 @@ async function initPrayersPage() {
             lat: city.lat,
             lng: city.lng,
             method: city.method,
+            ianaTz: city.ianaTz || null,
             asrSchool: ctx.location.asrSchool || 'shafi',
             source: 'manual',
             updatedAt: new Date().toISOString()
@@ -5968,7 +7289,7 @@ async function initPrayersPage() {
             <h2 style="font-family:var(--font-quran);font-size:1.35rem;">سجل التزامك بالصلوات (آخر ٧ أيام)</h2>
             <p style="font-size:0.84rem;color:var(--text-secondary);">ثباتك اليومي على الصلوات الخمس يثمر بركةً في الحفظ والمراجعة</p>
           </div>
-          <a href="/achievements.html" class="btn btn-outline btn-sm">إنجازاتي الشاملة</a>
+          <a href="/achievements.html" class="btn btn-outline btn-sm">الإنجازات</a>
         </div>
         <div class="prayer-history-strip">
           ${days
@@ -5976,7 +7297,7 @@ async function initPrayersPage() {
               (day) => `
             <div class="prayer-history-day ${day.doneCount >= 5 ? 'is-full' : ''}">
               <div style="font-size:0.78rem;color:var(--text-secondary);">${esc(day.dayName)}</div>
-              <div class="tabular-nums" style="font-size:1.15rem;font-weight:700;margin-top:4px;color:${day.doneCount >= 5 ? 'var(--gold)' : day.doneCount > 0 ? 'var(--green-light)' : 'var(--text-secondary)'};">
+              <div class="tabular-nums" style="font-size:1.15rem;font-weight:700;margin-top:4px;color:${day.doneCount >= 5 ? 'var(--gold)' : day.doneCount > 0 ? 'var(--green-text)' : 'var(--text-secondary)'};">
                 ${toArabicDigits(day.doneCount)}/٥
               </div>
             </div>`
@@ -5985,6 +7306,7 @@ async function initPrayersPage() {
         </div>`;
     }
 
+    clearActivePrayerCountdown();
     const nextTargetMs = ctx.nextPrayer.date.getTime();
     activePrayerCountdownTimer = setInterval(() => {
       const clockEl = document.getElementById('prayers-hero-countdown');
@@ -6004,16 +7326,139 @@ async function initPrayersPage() {
 
   await renderPrayersPage();
   state.refreshPageFn = renderPrayersPage;
+
+  registerPageCleanup(() => {
+    clearActivePrayerCountdown();
+  });
 }
 
-/* ---------------- Bootstrap ---------------- */
+/* ---------------- Browser Smart Notifications Scheduler ---------------- */
 
-async function bootstrap() {
-  state.settings = getSettings();
-  applySettingsToDOM(state.settings);
-  registerPWA();
-  initGlobalHeaderAndModals();
+async function triggerLocalBrowserNotification(title, body, targetUrl = '/index.html') {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.showNotification) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/assets/icons/pwa-192x192.png',
+          badge: '/assets/icons/pwa-192x192.png',
+          dir: 'rtl',
+          lang: 'ar',
+          data: { url: targetUrl }
+        });
+        return;
+      }
+    }
+    const n = new Notification(title, {
+      body,
+      icon: '/assets/icons/pwa-192x192.png',
+      dir: 'rtl',
+      lang: 'ar'
+    });
+    n.onclick = () => {
+      window.focus();
+      if (targetUrl) {
+        if (typeof navigateSpa === 'function') {
+          navigateSpa(targetUrl);
+        } else {
+          window.location.href = targetUrl;
+        }
+      }
+    };
+  } catch {
+    // non-fatal notification warning
+  }
+}
 
+async function runSmartNotificationTick() {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted' || !state.settings?.notificationsEnabled) return;
+
+  const d = new Date();
+  const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let sentMap = {};
+  try {
+    const raw = localStorage.getItem('artaqi_sent_notifs');
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (parsed?.date === todayKey && parsed.keys) sentMap = parsed.keys;
+  } catch {
+    sentMap = {};
+  }
+
+  const markSent = (k) => {
+    sentMap[k] = true;
+    try {
+      localStorage.setItem('artaqi_sent_notifs', JSON.stringify({ date: todayKey, keys: sentMap }));
+    } catch {
+      // ignore
+    }
+  };
+
+  try {
+    const routine = await getDailyRoutine().catch(() => ({}));
+    const smartCtx = getSmartSpiritualContext({ settings: state.settings, routine });
+
+    if (smartCtx.nextPrayer?.remainingMs <= 5 * 60000 && smartCtx.nextPrayer?.remainingMs > 0) {
+      const pKey = `prayer_${smartCtx.nextPrayer.id}`;
+      if (!sentMap[pKey]) {
+        markSent(pKey);
+        await triggerLocalBrowserNotification(
+          `اقترب أذان ${smartCtx.nextPrayer.label}`,
+          `يتبقى أقل من ٥ دقائق (${smartCtx.nextPrayer.formatted}) — ${smartCtx.location.city}`,
+          '/prayers.html'
+        );
+      }
+    }
+
+    if (state.settings.notifyAdhkar && smartCtx.reminderAction && !sentMap[`adhkar_${smartCtx.reminderAction.href}`]) {
+      markSent(`adhkar_${smartCtx.reminderAction.href}`);
+      await triggerLocalBrowserNotification(
+        smartCtx.reminderAction.title,
+        smartCtx.reminderAction.desc,
+        smartCtx.reminderAction.href
+      );
+    }
+
+    if (state.settings.notifyTasmee3Days) {
+      const session = getNextOfficialTasmee3Session();
+      if (session.isOfficialToday && !sentMap.tasmee3_official) {
+        markSent('tasmee3_official');
+        await triggerLocalBrowserNotification(
+          `اليوم موعد التسميع الرسمي (${session.todayDayName})`,
+          'خصّص دقائق لإتمام تسميع وردك (٣٣ مرة) في مقرأة ارتقِ.',
+          '/tasmee3.html'
+        );
+      }
+    }
+
+    if (!sentMap.spaced_review) {
+      const allFaces = await getAllFacesProgress().catch(() => []);
+      const q = computeSpacedRepetitionQueue(allFaces, []);
+      if (q.dueCount > 0) {
+        markSent('spaced_review');
+        await triggerLocalBrowserNotification(
+          'تذكير بمراجعة الحفظ',
+          `لديك ${toArabicDigits(q.dueCount)} ${q.dueCount === 1 ? 'وجه مستحق' : 'أوجه مستحقة'} للمراجعة اليوم حتى يثبت الحفظ.`,
+          '/index.html#home-khatma-review-card'
+        );
+      }
+    }
+  } catch {
+    // non-blocking scheduler
+  }
+}
+
+function startSmartNotificationsScheduler() {
+  setTimeout(() => runSmartNotificationTick(), 4000);
+  setInterval(() => runSmartNotificationTick(), 60000);
+}
+
+/* ---------------- Bootstrap & Page Runner ---------------- */
+
+async function runCurrentPage() {
   const page = document.body.dataset.page;
   try {
     let pageTask = Promise.resolve();
@@ -6041,6 +7486,17 @@ async function bootstrap() {
     console.error(err);
     showToast('حدث خطأ أثناء تحميل البيانات، يرجى المحاولة مرة أخرى.', 'error');
   }
+}
+
+async function bootstrap() {
+  state.settings = getSettings();
+  applySettingsToDOM(state.settings);
+  registerPWA();
+  globalAudioEngine.ensureInitialized();
+  initGlobalHeaderAndModals();
+  startSmartNotificationsScheduler();
+  await runCurrentPage();
+  globalAudioEngine.syncMiniBarVisibility();
 }
 
 document.addEventListener('DOMContentLoaded', bootstrap);

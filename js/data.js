@@ -24,31 +24,196 @@ export const OFFICIAL_TASMEE3_DAYS = [
 ];
 
 export const AUDIO_PROVIDERS = {
+  luhaidan_surah: {
+    id: 'luhaidan_surah',
+    mode: 'surah',
+    reciterName: 'الشيخ محمد اللحيدان',
+    shortName: 'الشيخ محمد اللحيدان',
+    name: 'الشيخ محمد اللحيدان',
+    buildUrl: (item) => {
+      const s = String(item?.surahNumber || item?.number || 1).padStart(3, '0');
+      return `https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/${s}.mp3`;
+    },
+    buildFallbackUrls: (item) => {
+      const s = String(item?.surahNumber || item?.number || 1).padStart(3, '0');
+      return [
+        `https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/${s}.mp3`,
+        `https://server8.mp3quran.net/lhdan/${s}.mp3`
+      ];
+    }
+  },
   islamic_network: {
     id: 'islamic_network',
-    name: 'شبكة القرآن الإسلامية — الحصري (128kbps)',
-    buildUrl: (ayah) =>
-      ayah.audio || `https://cdn.islamic.network/quran/audio/128/ar.husary/${ayah.globalNumber}.mp3`
+    mode: 'ayah',
+    reciterName: 'الشيخ محمود خليل الحصري',
+    shortName: 'الشيخ محمود خليل الحصري',
+    name: 'الشيخ محمود خليل الحصري',
+    buildUrl: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return `https://everyayah.com/data/Husary_128kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      const list = [
+        `https://everyayah.com/data/Husary_128kbps/${s}${a}.mp3`,
+        `https://mirrors.quranicaudio.com/everyayah/Husary_128kbps/${s}${a}.mp3`
+      ];
+      if (ayah?.globalNumber) {
+        list.push(`https://cdn.islamic.network/quran/audio/128/ar.husary/${ayah.globalNumber}.mp3`);
+      }
+      return list;
+    }
+  },
+  minshawi_ayah: {
+    id: 'minshawi_ayah',
+    mode: 'ayah',
+    reciterName: 'الشيخ محمد صديق المنشاوي',
+    shortName: 'الشيخ محمد صديق المنشاوي',
+    name: 'الشيخ محمد صديق المنشاوي',
+    buildUrl: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return `https://everyayah.com/data/Minshawy_Murattal_128kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      const list = [
+        `https://everyayah.com/data/Minshawy_Murattal_128kbps/${s}${a}.mp3`,
+        `https://mirrors.quranicaudio.com/everyayah/Minshawy_Murattal_128kbps/${s}${a}.mp3`,
+        `https://verses.quran.com/Minshawi/Murattal/mp3/${s}${a}.mp3`
+      ];
+      if (ayah?.globalNumber) {
+        list.push(`https://cdn.islamic.network/quran/audio/128/ar.minshawi/${ayah.globalNumber}.mp3`);
+      }
+      return list;
+    }
+  },
+  abdulbasit_ayah: {
+    id: 'abdulbasit_ayah',
+    mode: 'ayah',
+    reciterName: 'الشيخ عبد الباسط عبد الصمد',
+    shortName: 'الشيخ عبد الباسط عبد الصمد',
+    name: 'الشيخ عبد الباسط عبد الصمد',
+    buildUrl: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return `https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return [
+        `https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/${s}${a}.mp3`,
+        `https://mirrors.quranicaudio.com/everyayah/Abdul_Basit_Murattal_192kbps/${s}${a}.mp3`,
+        `https://verses.quran.com/AbdulBaset/Murattal/mp3/${s}${a}.mp3`
+      ];
+    }
+  },
+  alafasy_ayah: {
+    id: 'alafasy_ayah',
+    mode: 'ayah',
+    reciterName: 'الشيخ مشاري راشد العفاسي',
+    shortName: 'الشيخ مشاري راشد العفاسي',
+    name: 'الشيخ مشاري راشد العفاسي',
+    buildUrl: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return `https://everyayah.com/data/Alafasy_128kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      const list = [
+        `https://everyayah.com/data/Alafasy_128kbps/${s}${a}.mp3`,
+        `https://mirrors.quranicaudio.com/everyayah/Alafasy_128kbps/${s}${a}.mp3`,
+        `https://verses.quran.com/Alafasy/mp3/${s}${a}.mp3`
+      ];
+      if (ayah?.globalNumber) {
+        list.push(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${ayah.globalNumber}.mp3`);
+      }
+      return list;
+    }
+  },
+  muaiqly_ayah: {
+    id: 'muaiqly_ayah',
+    mode: 'ayah',
+    reciterName: 'الشيخ ماهر المعيقلي',
+    shortName: 'الشيخ ماهر المعيقلي',
+    name: 'الشيخ ماهر المعيقلي',
+    buildUrl: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return `https://everyayah.com/data/MaherAlMuaiqly128kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      const list = [`https://everyayah.com/data/MaherAlMuaiqly128kbps/${s}${a}.mp3`];
+      if (ayah?.globalNumber) {
+        list.push(`https://cdn.islamic.network/quran/audio/128/ar.mahermuaiqly/${ayah.globalNumber}.mp3`);
+      }
+      return list;
+    }
+  },
+  ghamadi_ayah: {
+    id: 'ghamadi_ayah',
+    mode: 'ayah',
+    reciterName: 'الشيخ سعد الغامدي',
+    shortName: 'الشيخ سعد الغامدي',
+    name: 'الشيخ سعد الغامدي',
+    buildUrl: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return `https://everyayah.com/data/Ghamadi_40kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return [
+        `https://everyayah.com/data/Ghamadi_40kbps/${s}${a}.mp3`,
+        `https://mirrors.quranicaudio.com/everyayah/Ghamadi_40kbps/${s}${a}.mp3`
+      ];
+    }
   },
   everyayah: {
     id: 'everyayah',
-    name: 'EveryAyah — الشيخ محمود خليل الحصري (128kbps)',
+    mode: 'ayah',
+    hiddenInQuickSelect: true,
+    reciterName: 'الشيخ محمود خليل الحصري',
+    shortName: 'الشيخ محمود خليل الحصري',
+    name: 'الشيخ محمود خليل الحصري',
     buildUrl: (ayah) => {
-      const s = String(ayah.surahNumber || 2).padStart(3, '0');
-      const a = String(ayah.numberInSurah || ayah.number).padStart(3, '0');
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
       return `https://everyayah.com/data/Husary_128kbps/${s}${a}.mp3`;
+    },
+    buildFallbackUrls: (ayah) => {
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+      return [
+        `https://everyayah.com/data/Husary_128kbps/${s}${a}.mp3`,
+        `https://mirrors.quranicaudio.com/everyayah/Husary_128kbps/${s}${a}.mp3`
+      ];
     }
   },
   custom: {
     id: 'custom',
-    name: 'رابط مصدر صوتي مخصص',
+    mode: 'ayah',
+    reciterName: 'قارئ مخصص',
+    shortName: 'مصدر مخصص',
+    name: 'مصدر مخصص',
     buildUrl: (ayah, customBaseUrl) => {
       const base = (customBaseUrl || '').trim().replace(/\/+$/, '');
       if (!base) {
-        return ayah.audio || `https://cdn.islamic.network/quran/audio/128/ar.husary/${ayah.globalNumber}.mp3`;
+        const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+        const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
+        return `https://everyayah.com/data/Husary_128kbps/${s}${a}.mp3`;
       }
-      const s = String(ayah.surahNumber || 2).padStart(3, '0');
-      const a = String(ayah.numberInSurah || ayah.number).padStart(3, '0');
+      const s = String(ayah?.surahNumber || 2).padStart(3, '0');
+      const a = String(ayah?.numberInSurah || ayah?.number || 1).padStart(3, '0');
       return `${base}/${s}${a}.mp3`;
     }
   }
@@ -416,9 +581,31 @@ export function getTasmee3Rank(count) {
   return TASMEE3_RANKS.find((r) => num >= r.min) || TASMEE3_RANKS[TASMEE3_RANKS.length - 1];
 }
 
+export function getAudioProviderMeta(providerId = 'islamic_network') {
+  return AUDIO_PROVIDERS[providerId] || AUDIO_PROVIDERS.islamic_network;
+}
+
 export function getAyahAudioUrl(ayah, providerId = 'islamic_network', customBaseUrl = '') {
-  const provider = AUDIO_PROVIDERS[providerId] || AUDIO_PROVIDERS.islamic_network;
+  const provider = getAudioProviderMeta(providerId);
   return provider.buildUrl(ayah, customBaseUrl);
+}
+
+export function getAyahAudioUrlsWithFallbacks(ayah, providerId = 'islamic_network', customBaseUrl = '') {
+  const provider = getAudioProviderMeta(providerId);
+  const raw = typeof provider.buildFallbackUrls === 'function'
+    ? provider.buildFallbackUrls(ayah, customBaseUrl)
+    : [provider.buildUrl(ayah, customBaseUrl)];
+  return Array.from(new Set(raw.filter(Boolean)));
+}
+
+export function getSurahAudioUrls(surahBundle, surahNumber, providerId = 'islamic_network', customBaseUrl = '') {
+  const provider = getAudioProviderMeta(providerId);
+  const sNum = Number(surahNumber || surahBundle?.surah?.number || 1);
+  if (provider.mode === 'surah') {
+    return [provider.buildUrl({ surahNumber: sNum }, customBaseUrl)];
+  }
+  const ayahs = Array.isArray(surahBundle?.ayahs) ? surahBundle.ayahs : [];
+  return ayahs.map((a) => provider.buildUrl({ ...a, surahNumber: a.surahNumber || sNum }, customBaseUrl));
 }
 
 /**
@@ -518,7 +705,7 @@ export function evaluateBadges(stats) {
     {
       id: 'face_33',
       title: '٣٣ تسميعًا',
-      description: 'إتمام هدف ٣٣ مرة لوجه كامل من المصحف الشريف',
+      description: 'إتمام هدف ٣٣ مرة لوجه كامل من المصحف',
       target: 1,
       current: quranPagesDone,
       unlocked: quranPagesDone >= 1,
@@ -545,7 +732,7 @@ export function evaluateBadges(stats) {
     {
       id: 'quran_pages_10',
       title: 'عشر صفحات متقنة',
-      description: 'إتمام هدف ٣٣ مرة لعشر صفحات من المصحف الشريف',
+      description: 'إتمام هدف ٣٣ مرة لعشر صفحات من المصحف',
       target: 10,
       current: quranPagesDone,
       unlocked: quranPagesDone >= 10,
@@ -609,3 +796,102 @@ export function normalizeArabic(text) {
     .replace(/ة/g, 'ه')
     .trim();
 }
+
+/**
+ * محرك المراجعة المتباعدة: يحدد الأوجه التي حان وقت مراجعتها بناءً على آخر تفاعل وعدد التكرارات
+ */
+export function computeSpacedRepetitionQueue(allFaces = [], surahsMeta = [], now = new Date()) {
+  const nowMs = now.getTime();
+  const DAY_MS = 86400000;
+  const intervals = [1, 3, 7, 14, 30];
+  const dueItems = [];
+  const upcomingItems = [];
+
+  for (const face of allFaces) {
+    if (!face || (face.count || 0) <= 0) continue;
+    const historyLen = Array.isArray(face.history) ? face.history.length : 0;
+    const latestLogTs = Array.isArray(face.logs) && face.logs.length > 0 ? face.logs[0]?.timestamp : null;
+    const lastTsStr = latestLogTs || face.updatedAt;
+    const lastMs = lastTsStr ? Date.parse(lastTsStr) : 0;
+    if (!Number.isFinite(lastMs) || lastMs <= 0) continue;
+
+    const daysElapsed = Math.max(0, (nowMs - lastMs) / DAY_MS);
+    const stageIdx = Math.min(
+      intervals.length - 1,
+      Math.max(0, Math.floor((face.count || 0) / 15) + Math.min(2, Math.floor(historyLen / 8)))
+    );
+    const intervalDays = intervals[stageIdx];
+    const overdueDays = daysElapsed - intervalDays;
+    const surahNumber = Number(face.surahNumber) || 2;
+    const sMeta = Array.isArray(surahsMeta) ? surahsMeta[surahNumber - 1] : null;
+    const item = {
+      faceId: face.id,
+      surahNumber,
+      surahName: sMeta?.shortName || '',
+      faceTitle: face.title,
+      mushafPage: face.mushafPage || 1,
+      count: face.count || 0,
+      target: face.target || TASMEE3_TARGET,
+      intervalDays,
+      daysSinceLast: Math.floor(daysElapsed),
+      overdueDays: Number(overdueDays.toFixed(1))
+    };
+
+    if (overdueDays >= 0) {
+      dueItems.push(item);
+    } else {
+      upcomingItems.push({ ...item, daysUntilDue: Math.ceil(Math.abs(overdueDays)) });
+    }
+  }
+
+  dueItems.sort((a, b) => b.overdueDays - a.overdueDays);
+  upcomingItems.sort((a, b) => a.daysUntilDue - b.daysUntilDue);
+
+  return {
+    dueItems,
+    upcomingItems,
+    dueCount: dueItems.length
+  };
+}
+
+/**
+ * ملخص خطة الختمة اليومية وحساب تاريخ الإتمام المتوقع
+ */
+export function computeKhatmaPlanSummary({
+  totalPages = 604,
+  pagesDone = 0,
+  dailyTargetPages = 2,
+  todayPagesDone = 0,
+  now = new Date()
+} = {}) {
+  const safeTotal = Math.max(1, Number(totalPages) || 604);
+  const safeDone = Math.max(0, Math.min(safeTotal, Number(pagesDone) || 0));
+  const safeDaily = Math.max(1, Math.min(40, Number(dailyTargetPages) || 2));
+  const remainingPages = Math.max(0, safeTotal - safeDone);
+  const daysRemaining = remainingPages === 0 ? 0 : Math.ceil(remainingPages / safeDaily);
+
+  const etaDate = new Date(now.getTime() + daysRemaining * 86400000);
+  let etaFormatted = '';
+  try {
+    etaFormatted = new Intl.DateTimeFormat('ar-EG', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).format(etaDate);
+  } catch {
+    etaFormatted = etaDate.toISOString().slice(0, 10);
+  }
+
+  return {
+    totalPages: safeTotal,
+    pagesDone: safeDone,
+    remainingPages,
+    dailyTargetPages: safeDaily,
+    todayPagesDone: Math.max(0, Number(todayPagesDone) || 0),
+    todayGoalMet: Number(todayPagesDone || 0) >= safeDaily,
+    percent: Math.round((safeDone / safeTotal) * 100),
+    daysRemaining,
+    etaFormatted
+  };
+}
+

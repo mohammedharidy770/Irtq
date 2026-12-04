@@ -36,25 +36,25 @@
       <aside class="desktop-sidebar" aria-label="القائمة الجانبية">
         <nav class="sidebar-nav-list">
           <a href="/index.html" class="sidebar-nav-item">الرئيسية</a>
-          <a href="/surah.html" class="sidebar-nav-item">المصحف الشريف</a>
-          <a href="/prayers.html" class="sidebar-nav-item">مواقيت وتتبع الصلاة</a>
-          <a href="/tasmee3.html" class="sidebar-nav-item">التسميع (٣٣ مرة)</a>
-          <a href="/adhkar.html" class="sidebar-nav-item">الأذكار اليومية</a>
-          <a href="/achievements.html" class="sidebar-nav-item active">الإنجازات والشارات</a>
+          <a href="/surah.html" class="sidebar-nav-item">المصحف</a>
+          <a href="/prayers.html" class="sidebar-nav-item">الصلاة</a>
+          <a href="/tasmee3.html" class="sidebar-nav-item">التسميع</a>
+          <a href="/adhkar.html" class="sidebar-nav-item">الأذكار</a>
+          <a href="/achievements.html" class="sidebar-nav-item active">الإنجازات</a>
         </nav>
         <div class="sidebar-secondary-links">
           <a href="/favorites.html" class="sidebar-nav-item">المفضلة</a>
-          <a href="/notes.html" class="sidebar-nav-item">الملاحظات والتدبر</a>
-          <a href="/settings.html" class="sidebar-nav-item">الإعدادات والنسخ</a>
+          <a href="/notes.html" class="sidebar-nav-item">الملاحظات</a>
+          <a href="/settings.html" class="sidebar-nav-item">الإعدادات</a>
         </div>
       </aside>
 
       <main class="main-container animate-fade-up">
         <div class="page-header">
           <div>
-            <h1 class="page-title">الإنجازات والإحصائيات</h1>
-            <p class="page-subtitle">متابعة دقيقة لتقدمك الفعلي في حفظ القرآن الكريم والأذكار والشارات</p>
+            <h1 class="page-title">الإنجازات</h1>
           </div>
+          <button type="button" class="btn btn-gold btn-sm" id="achievements-share-card-btn">مشاركة بطاقة إنجازي</button>
         </div>
 
         <section class="stats-grid" id="achievements-stats-grid">
@@ -62,20 +62,10 @@
           <div class="skeleton" style="height:100px;"></div>
         </section>
 
-        <div class="islamic-divider">
-          <div class="islamic-divider-line"></div>
-          <h2 class="islamic-divider-title">الرسوم البيانية للتقدم</h2>
-          <div class="islamic-divider-line"></div>
-        </div>
-
+        <h2 class="section-heading">التقدم الأسبوعي</h2>
         <section class="two-col-grid" id="achievements-charts-grid"></section>
 
-        <div class="islamic-divider">
-          <div class="islamic-divider-line"></div>
-          <h2 class="islamic-divider-title">شارات الإنجاز</h2>
-          <div class="islamic-divider-line"></div>
-        </div>
-
+        <h2 class="section-heading">الشارات</h2>
         <section class="cards-grid" id="achievements-badges-grid"></section>
       </main>
     </div>
@@ -86,9 +76,19 @@
       <a href="/prayers.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M12 3v2"/></svg><span>الصلاة</span></a>
       <a href="/tasmee3.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>التسميع</span></a>
       <a href="/adhkar.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span>الأذكار</span></a>
-      <a href="/achievements.html" class="bottom-nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>إنجازاتي</span></a>
+      <a href="/achievements.html" class="bottom-nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>الإنجازات</span></a>
     </nav>
   </div>
+  <div id="share-card-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="share-card-modal-title">بطاقة إنجازاتي</h3>
+        <button type="button" class="icon-btn" data-close-modal="share-card-modal" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="share-card-modal-body"></div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
   <script type="module" src="/js/app.js"></script>
 </body>

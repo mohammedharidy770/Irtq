@@ -36,28 +36,27 @@
       <aside class="desktop-sidebar" aria-label="القائمة الجانبية">
         <nav class="sidebar-nav-list">
           <a href="/index.html" class="sidebar-nav-item">الرئيسية</a>
-          <a href="/surah.html" class="sidebar-nav-item">المصحف الشريف</a>
-          <a href="/prayers.html" class="sidebar-nav-item">مواقيت وتتبع الصلاة</a>
-          <a href="/tasmee3.html" class="sidebar-nav-item">التسميع (٣٣ مرة)</a>
-          <a href="/adhkar.html" class="sidebar-nav-item">الأذكار اليومية</a>
-          <a href="/achievements.html" class="sidebar-nav-item">الإنجازات والشارات</a>
+          <a href="/surah.html" class="sidebar-nav-item">المصحف</a>
+          <a href="/prayers.html" class="sidebar-nav-item">الصلاة</a>
+          <a href="/tasmee3.html" class="sidebar-nav-item">التسميع</a>
+          <a href="/adhkar.html" class="sidebar-nav-item">الأذكار</a>
+          <a href="/achievements.html" class="sidebar-nav-item">الإنجازات</a>
         </nav>
         <div class="sidebar-secondary-links">
           <a href="/favorites.html" class="sidebar-nav-item">المفضلة</a>
-          <a href="/notes.html" class="sidebar-nav-item">الملاحظات والتدبر</a>
-          <a href="/settings.html" class="sidebar-nav-item active">الإعدادات والنسخ</a>
+          <a href="/notes.html" class="sidebar-nav-item">الملاحظات</a>
+          <a href="/settings.html" class="sidebar-nav-item active">الإعدادات</a>
         </div>
       </aside>
 
       <main class="main-container animate-fade-up">
         <div class="page-header">
           <div>
-            <h1 class="page-title">الإعدادات وإدارة البيانات</h1>
-            <p class="page-subtitle">تحكم كامل في المظهر والخط والصوت والتنبيهات والنسخ الاحتياطي</p>
+            <h1 class="page-title">الإعدادات</h1>
           </div>
         </div>
 
-        <section class="card" id="settings-cloud-account-card" style="margin-bottom:22px;" aria-label="الحساب والمزامنة السحابية">
+        <section class="card" id="settings-cloud-account-card" style="margin-bottom:26px;" aria-label="الحساب والمزامنة السحابية">
           <div class="skeleton" style="height:110px;"></div>
         </section>
 
@@ -100,7 +99,7 @@
 
           <!-- Audio Recitation -->
           <div class="card">
-            <h2 style="font-family:var(--font-quran);font-size:1.35rem;margin-bottom:8px;">إعدادات التلاوة (الشيخ الحصري)</h2>
+            <h2 style="font-family:var(--font-quran);font-size:1.35rem;margin-bottom:8px;">إعدادات القارئ والتلاوة الصوتية</h2>
             <div class="setting-row">
               <span>مستوى الصوت</span>
               <input type="range" id="set-audio-volume" class="range-slider" style="max-width:180px;" min="0" max="1" step="0.05" />
@@ -123,16 +122,21 @@
               </select>
             </div>
             <div class="setting-row">
-              <span>مصدر التلاوة الصوتية</span>
-              <select id="set-audio-provider" class="select-control" style="max-width:240px;">
-                <option value="islamic_network">شبكة القرآن الإسلامية (الحصري)</option>
-                <option value="everyayah">EveryAyah (الحصري 128kbps)</option>
-                <option value="custom">رابط مصدر مخصص</option>
+              <span>القارئ</span>
+              <select id="set-audio-provider" class="select-control" style="max-width:250px;">
+                <option value="islamic_network">الشيخ محمود خليل الحصري</option>
+                <option value="minshawi_ayah">الشيخ محمد صديق المنشاوي</option>
+                <option value="abdulbasit_ayah">الشيخ عبد الباسط عبد الصمد</option>
+                <option value="alafasy_ayah">الشيخ مشاري راشد العفاسي</option>
+                <option value="muaiqly_ayah">الشيخ ماهر المعيقلي</option>
+                <option value="ghamadi_ayah">الشيخ سعد الغامدي</option>
+                <option value="luhaidan_surah">الشيخ محمد اللحيدان</option>
+                <option value="custom">مصدر مخصص</option>
               </select>
             </div>
             <div class="setting-row">
               <div style="width:100%;">
-                <label for="set-custom-audio-url" style="display:block;font-size:0.86rem;margin-bottom:6px;">رابط أساسي مخصص لملفات MP3 (اختياري، مثل 001001.mp3 أو 002255.mp3)</label>
+                <label for="set-custom-audio-url" style="display:block;font-size:0.86rem;margin-bottom:6px;">رابط مصدر مخصص لملفات MP3 (اختياري)</label>
                 <input type="url" id="set-custom-audio-url" class="input-control" style="width:100%;" placeholder="https://example.com/husary" />
               </div>
             </div>
@@ -158,6 +162,17 @@
               <button type="button" class="btn btn-outline btn-sm" id="request-browser-notif-btn">تفعيل الإذن</button>
             </div>
             <div class="setting-row">
+              <span>هدف خطة الختمة اليومي</span>
+              <select id="set-khatma-daily-pages" class="select-control">
+                <option value="1">صفحة واحدة يوميًا</option>
+                <option value="2">صفحتان يوميًا</option>
+                <option value="4">٤ صفحات يوميًا</option>
+                <option value="5">٥ صفحات يوميًا</option>
+                <option value="10">١٠ صفحات (نصف جزء)</option>
+                <option value="20">٢٠ صفحة (جزء كامل)</option>
+              </select>
+            </div>
+            <div class="setting-row">
               <span>تحديد الموقع ومواقيت الصلاة</span>
               <a href="/prayers.html" class="btn btn-outline btn-sm">إعدادات المواقيت والقبلة</a>
             </div>
@@ -179,6 +194,10 @@
             </div>
           </div>
         </section>
+
+        <section class="card" id="settings-offline-audio-card" style="margin-top:26px;" aria-label="التلاوات المحفوظة بدون إنترنت">
+          <div class="skeleton" style="height:100px;"></div>
+        </section>
       </main>
     </div>
 
@@ -188,7 +207,7 @@
       <a href="/prayers.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path d="M12 3v2"/></svg><span>الصلاة</span></a>
       <a href="/tasmee3.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>التسميع</span></a>
       <a href="/adhkar.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span>الأذكار</span></a>
-      <a href="/achievements.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>إنجازاتي</span></a>
+      <a href="/achievements.html" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>الإنجازات</span></a>
     </nav>
   </div>
   <div id="toast-container" class="toast-container"></div>

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'maqraa-artaqi-v6';
+const CACHE_NAME = 'maqraa-artaqi-v14';
+const OFFLINE_AUDIO_CACHE_NAME = 'maqraa-audio-offline-v1';
 
 const CORE_ASSETS = [
   '/',
@@ -43,7 +44,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key !== CACHE_NAME && key !== OFFLINE_AUDIO_CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
@@ -56,8 +57,65 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Skip backend API routes and external audio MP3 streams
-  if (url.pathname.startsWith('/api/') || url.pathname.endsWith('.mp3') || url.hostname.includes('islamic.network') || url.hostname.includes('everyayah.com')) {
+  // Skip backend API routes
+  if (url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // External or local MP3 audio: check explicit offline audio pack first (with Range support), otherwise stream over network
+  if (
+    url.pathname.endsWith('.mp3') ||
+    url.hostname.includes('mp3quran.net') ||
+    url.hostname.includes('everyayah.com') ||
+    url.hostname.includes('islamic.network') ||
+    url.hostname.includes('quranicaudio.com') ||
+    url.hostname.includes('verses.quran.com')
+  ) {
+    event.respondWith(
+      (async () => {
+        try {
+          const audioCache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
+          const cached = await audioCache.match(request.url);
+          if (cached) {
+            const rangeHeader = request.headers.get('Range');
+            if (rangeHeader) {
+              const blob = await cached.blob();
+              const total = blob.size;
+              const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
+              if (match && total > 0) {
+                const start = Number(match[1]);
+                const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+                if (start >= total || start > end) {
+                  return new Response(null, {
+                    status: 416,
+                    headers: { 'Content-Range': `bytes */${total}` }
+                  });
+                }
+                const sliced = blob.slice(start, end + 1, cached.headers.get('Content-Type') || 'audio/mpeg');
+                return new Response(sliced, {
+                  status: 206,
+                  statusText: 'Partial Content',
+                  headers: {
+                    'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
+                    'Content-Range': `bytes ${start}-${end}/${total}`,
+                    'Content-Length': String(sliced.size),
+                    'Accept-Ranges': 'bytes'
+                  }
+                });
+              }
+            }
+            return cached;
+          }
+        } catch {
+          // Fall through to network
+        }
+        try {
+          return await fetch(request);
+        } catch {
+          return fetch(request.url, { mode: 'no-cors' });
+        }
+      })()
+    );
     return;
   }
 
@@ -144,4 +202,20 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || '/index.html';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ('focus' in client) {
+          client.navigate?.(targetUrl).catch(() => null);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow?.(targetUrl);
+    })
+  );
 });

@@ -167,6 +167,10 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    app.get('/service-worker.js', (_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return res.sendFile(path.join(distDir, 'service-worker.js'));
+    });
     app.use(express.static(distDir));
     app.get('/', (_req: Request, res: Response) => {
       const indexFile = path.join(distDir, 'index.html');

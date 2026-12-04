@@ -191,6 +191,9 @@
           "type": "string",
           "maxLength": 300
         },
+        "extra": {
+          "type": "object"
+        },
         "createdAt": {
           "type": "string",
           "maxLength": 64

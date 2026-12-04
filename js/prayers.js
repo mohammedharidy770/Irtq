@@ -1,5 +1,5 @@
 /**
- * prayers.js — حساب مواقيت الصلاة فلكيًا بدون إنترنت + اتجاه القبلة + النظام الذكي للتوقيت الروحي
+ * prayers.js — حساب مواقيت الصلاة فلكيًا بدون إنترنت + اتجاه القبلة + التوقيت اليومي
  * مقرأة ارتقِ
  */
 
@@ -12,33 +12,41 @@ export const PRAYER_METHODS = [
 ];
 
 export const PRESET_CITIES = [
-  { id: 'cairo', name: 'القاهرة، مصر', lat: 30.0444, lng: 31.2357, method: 'egypt' },
-  { id: 'alexandria', name: 'الإسكندرية، مصر', lat: 31.2001, lng: 29.9187, method: 'egypt' },
-  { id: 'makkah', name: 'مكة المكرمة، السعودية', lat: 21.4225, lng: 39.8262, method: 'umm_alqura' },
-  { id: 'madinah', name: 'المدينة المنورة، السعودية', lat: 24.4672, lng: 39.6112, method: 'umm_alqura' },
-  { id: 'riyadh', name: 'الرياض، السعودية', lat: 24.7136, lng: 46.6753, method: 'umm_alqura' },
-  { id: 'jeddah', name: 'جدة، السعودية', lat: 21.4858, lng: 39.1925, method: 'umm_alqura' },
-  { id: 'dubai', name: 'دبي، الإمارات', lat: 25.2048, lng: 55.2708, method: 'umm_alqura' },
-  { id: 'abudhabi', name: 'أبوظبي، الإمارات', lat: 24.4539, lng: 54.3773, method: 'umm_alqura' },
-  { id: 'doha', name: 'الدوحة، قطر', lat: 25.2854, lng: 51.531, method: 'umm_alqura' },
-  { id: 'kuwait', name: 'مدينة الكويت، الكويت', lat: 29.3759, lng: 47.9774, method: 'umm_alqura' },
-  { id: 'amman', name: 'عمّان، الأردن', lat: 31.9454, lng: 35.9284, method: 'mwl' },
-  { id: 'jerusalem', name: 'القدس الشريف، فلسطين', lat: 31.7683, lng: 35.2137, method: 'mwl' },
-  { id: 'beirut', name: 'بيروت، لبنان', lat: 33.8938, lng: 35.5018, method: 'egypt' },
-  { id: 'damascus', name: 'دمشق، سوريا', lat: 33.5138, lng: 36.2765, method: 'egypt' },
-  { id: 'baghdad', name: 'بغداد، العراق', lat: 33.3152, lng: 44.3661, method: 'egypt' },
-  { id: 'tunis', name: 'تونس العاصمة، تونس', lat: 36.8065, lng: 10.1815, method: 'egypt' },
-  { id: 'algiers', name: 'الجزائر العاصمة، الجزائر', lat: 36.7538, lng: 3.0588, method: 'egypt' },
-  { id: 'rabat', name: 'الرباط، المغرب', lat: 34.0209, lng: -6.8416, method: 'mwl' },
-  { id: 'khartoum', name: 'الخرطوم، السودان', lat: 15.5007, lng: 32.5599, method: 'egypt' },
-  { id: 'muscat', name: 'مسقط، عُمان', lat: 23.588, lng: 58.3829, method: 'umm_alqura' },
-  { id: 'manama', name: 'المنامة، البحرين', lat: 26.2285, lng: 50.586, method: 'umm_alqura' },
-  { id: 'istanbul', name: 'إسطنبول، تركيا', lat: 41.0082, lng: 28.9784, method: 'mwl' },
-  { id: 'london', name: 'لندن، المملكة المتحدة', lat: 51.5074, lng: -0.1278, method: 'mwl' },
-  { id: 'paris', name: 'باريس، فرنسا', lat: 48.8566, lng: 2.3522, method: 'mwl' },
-  { id: 'newyork', name: 'نيويورك، الولايات المتحدة', lat: 40.7128, lng: -74.006, method: 'isna' },
-  { id: 'jakarta', name: 'جاكرتا، إندونيسيا', lat: -6.2088, lng: 106.8456, method: 'mwl' },
-  { id: 'kualalumpur', name: 'كوالالمبور، ماليزيا', lat: 3.139, lng: 101.6869, method: 'mwl' }
+  { id: 'cairo', name: 'القاهرة، مصر', lat: 30.0444, lng: 31.2357, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'giza', name: 'الجيزة، مصر', lat: 30.0131, lng: 31.2089, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'alexandria', name: 'الإسكندرية، مصر', lat: 31.2001, lng: 29.9187, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'mansoura', name: 'المنصورة، مصر', lat: 31.0409, lng: 31.3785, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'tanta', name: 'طنطا، مصر', lat: 30.7865, lng: 31.0004, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'asyut', name: 'أسيوط، مصر', lat: 27.1809, lng: 31.1837, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'aswan', name: 'أسوان، مصر', lat: 24.0889, lng: 32.8998, method: 'egypt', ianaTz: 'Africa/Cairo' },
+  { id: 'makkah', name: 'مكة المكرمة، السعودية', lat: 21.4225, lng: 39.8262, method: 'umm_alqura', ianaTz: 'Asia/Riyadh' },
+  { id: 'madinah', name: 'المدينة المنورة، السعودية', lat: 24.4672, lng: 39.6112, method: 'umm_alqura', ianaTz: 'Asia/Riyadh' },
+  { id: 'riyadh', name: 'الرياض، السعودية', lat: 24.7136, lng: 46.6753, method: 'umm_alqura', ianaTz: 'Asia/Riyadh' },
+  { id: 'jeddah', name: 'جدة، السعودية', lat: 21.4858, lng: 39.1925, method: 'umm_alqura', ianaTz: 'Asia/Riyadh' },
+  { id: 'dubai', name: 'دبي، الإمارات', lat: 25.2048, lng: 55.2708, method: 'umm_alqura', ianaTz: 'Asia/Dubai' },
+  { id: 'abudhabi', name: 'أبوظبي، الإمارات', lat: 24.4539, lng: 54.3773, method: 'umm_alqura', ianaTz: 'Asia/Dubai' },
+  { id: 'sharjah', name: 'الشارقة، الإمارات', lat: 25.3463, lng: 55.4209, method: 'umm_alqura', ianaTz: 'Asia/Dubai' },
+  { id: 'doha', name: 'الدوحة، قطر', lat: 25.2854, lng: 51.531, method: 'umm_alqura', ianaTz: 'Asia/Qatar' },
+  { id: 'kuwait', name: 'مدينة الكويت، الكويت', lat: 29.3759, lng: 47.9774, method: 'umm_alqura', ianaTz: 'Asia/Kuwait' },
+  { id: 'amman', name: 'عمّان، الأردن', lat: 31.9454, lng: 35.9284, method: 'mwl', ianaTz: 'Asia/Amman' },
+  { id: 'jerusalem', name: 'القدس الشريف، فلسطين', lat: 31.7683, lng: 35.2137, method: 'mwl', ianaTz: 'Asia/Jerusalem' },
+  { id: 'beirut', name: 'بيروت، لبنان', lat: 33.8938, lng: 35.5018, method: 'egypt', ianaTz: 'Asia/Beirut' },
+  { id: 'damascus', name: 'دمشق، سوريا', lat: 33.5138, lng: 36.2765, method: 'egypt', ianaTz: 'Asia/Damascus' },
+  { id: 'baghdad', name: 'بغداد، العراق', lat: 33.3152, lng: 44.3661, method: 'egypt', ianaTz: 'Asia/Baghdad' },
+  { id: 'tunis', name: 'تونس العاصمة، تونس', lat: 36.8065, lng: 10.1815, method: 'egypt', ianaTz: 'Africa/Tunis' },
+  { id: 'algiers', name: 'الجزائر العاصمة، الجزائر', lat: 36.7538, lng: 3.0588, method: 'egypt', ianaTz: 'Africa/Algiers' },
+  { id: 'rabat', name: 'الرباط، المغرب', lat: 34.0209, lng: -6.8416, method: 'mwl', ianaTz: 'Africa/Casablanca' },
+  { id: 'tripoli', name: 'طرابلس، ليبيا', lat: 32.8872, lng: 13.1913, method: 'egypt', ianaTz: 'Africa/Tripoli' },
+  { id: 'khartoum', name: 'الخرطوم، السودان', lat: 15.5007, lng: 32.5599, method: 'egypt', ianaTz: 'Africa/Khartoum' },
+  { id: 'sanaa', name: 'صنعاء، اليمن', lat: 15.3694, lng: 44.191, method: 'umm_alqura', ianaTz: 'Asia/Aden' },
+  { id: 'muscat', name: 'مسقط، عُمان', lat: 23.588, lng: 58.3829, method: 'umm_alqura', ianaTz: 'Asia/Muscat' },
+  { id: 'manama', name: 'المنامة، البحرين', lat: 26.2285, lng: 50.586, method: 'umm_alqura', ianaTz: 'Asia/Bahrain' },
+  { id: 'istanbul', name: 'إسطنبول، تركيا', lat: 41.0082, lng: 28.9784, method: 'mwl', ianaTz: 'Europe/Istanbul' },
+  { id: 'london', name: 'لندن، المملكة المتحدة', lat: 51.5074, lng: -0.1278, method: 'mwl', ianaTz: 'Europe/London' },
+  { id: 'paris', name: 'باريس، فرنسا', lat: 48.8566, lng: 2.3522, method: 'mwl', ianaTz: 'Europe/Paris' },
+  { id: 'newyork', name: 'نيويورك، الولايات المتحدة', lat: 40.7128, lng: -74.006, method: 'isna', ianaTz: 'America/New_York' },
+  { id: 'jakarta', name: 'جاكرتا، إندونيسيا', lat: -6.2088, lng: 106.8456, method: 'mwl', ianaTz: 'Asia/Jakarta' },
+  { id: 'kualalumpur', name: 'كوالالمبور، ماليزيا', lat: 3.139, lng: 101.6869, method: 'mwl', ianaTz: 'Asia/Kuala_Lumpur' }
 ];
 
 export const DAILY_PRAYERS_META = [
@@ -112,34 +120,89 @@ function computeMidDay(jd, timeHours, lng, tz) {
 }
 
 function computeSunAngleTime(jd, angle, timeHours, lat, lng, tz, isMorning) {
-  const { declination } = sunPosition(jd + timeHours / 24 - tz / 24);
+  const { declination: decl } = sunPosition(jd + timeHours / 24 - tz / 24);
   const noon = computeMidDay(jd, timeHours, lng, tz);
   const numerator = -dsin(angle) - dsin(decl) * dsin(lat);
   const denominator = dcos(decl) * dcos(lat);
-  if (Math.abs(denominator) < 1e-6) return noon;
+  if (Math.abs(denominator) < 1e-6) return null;
   const ratio = numerator / denominator;
-  if (ratio > 1 || ratio < -1) return noon;
+  if (ratio > 1 || ratio < -1) return null;
   const t = darccos(ratio) / 15;
   return noon + (isMorning ? -t : t);
 }
 
 function computeAsrTime(jd, factor, timeHours, lat, lng, tz) {
   const { declination } = sunPosition(jd + timeHours / 24 - tz / 24);
-  const noon = computeMidDay(jd, timeHours, lng, tz);
   const angle = -darccot(factor + dtan(Math.abs(lat - declination)));
   return computeSunAngleTime(jd, angle, timeHours, lat, lng, tz, false);
 }
 
+function getTimezonePartsAndOffset(date, ianaTz = null) {
+  if (ianaTz) {
+    try {
+      const dtf = new Intl.DateTimeFormat('en-US', {
+        timeZone: ianaTz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+      const parts = Object.fromEntries(dtf.formatToParts(date).map((p) => [p.type, p.value]));
+      const year = Number(parts.year);
+      const month = Number(parts.month);
+      const day = Number(parts.day);
+      const hour = Number(parts.hour) % 24;
+      const minute = Number(parts.minute);
+      const second = Number(parts.second);
+      const asUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+      const tz = (asUtc - Math.floor(date.getTime() / 1000) * 1000) / 3600000;
+      if (Number.isFinite(year) && Number.isFinite(tz)) {
+        return { year, month, day, tz, ianaTz };
+      }
+    } catch {
+      // Fallback to browser timezone below
+    }
+  }
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+    tz: -date.getTimezoneOffset() / 60,
+    ianaTz: null
+  };
+}
+
 export function getDefaultLocation(settings = null) {
   const saved = settings?.prayerLocation;
-  if (saved && Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng))) {
+  const parsedLat = Number(saved?.lat);
+  const parsedLng = Number(saved?.lng);
+  if (
+    saved &&
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng) &&
+    parsedLat >= -90 &&
+    parsedLat <= 90 &&
+    parsedLng >= -180 &&
+    parsedLng <= 180
+  ) {
+    const lat = parsedLat;
+    const lng = parsedLng;
+    const source = saved.source || 'manual';
+    const matchedPreset =
+      source !== 'gps'
+        ? PRESET_CITIES.find((c) => Math.abs(c.lat - lat) < 0.05 && Math.abs(c.lng - lng) < 0.05)
+        : null;
     return {
       city: String(saved.city || 'موقعك المحدد'),
-      lat: Number(saved.lat),
-      lng: Number(saved.lng),
+      lat,
+      lng,
       method: saved.method || 'egypt',
       asrSchool: saved.asrSchool === 'hanafi' ? 'hanafi' : 'shafi',
-      source: saved.source || 'manual',
+      ianaTz: saved.ianaTz || matchedPreset?.ianaTz || null,
+      source,
       updatedAt: saved.updatedAt || null
     };
   }
@@ -170,6 +233,7 @@ export function getDefaultLocation(settings = null) {
     lng: preset.lng,
     method: preset.method,
     asrSchool: 'shafi',
+    ianaTz: preset.ianaTz || null,
     source: 'default',
     updatedAt: null
   };
@@ -183,10 +247,7 @@ export function computePrayerTimes(date = new Date(), locationInput = null) {
   const method = PRAYER_METHODS.find((m) => m.id === loc.method) || PRAYER_METHODS[0];
   const asrFactor = loc.asrSchool === 'hanafi' ? 2 : 1;
 
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
-  const tz = -date.getTimezoneOffset() / 60;
+  const { year, month, day, tz, ianaTz } = getTimezonePartsAndOffset(date, loc.ianaTz || null);
   const jd = julianDate(year, month, day);
 
   // Two-pass iterative refinement for high astronomical accuracy
@@ -198,15 +259,31 @@ export function computePrayerTimes(date = new Date(), locationInput = null) {
   let isha = 19.5;
 
   for (let pass = 0; pass < 2; pass++) {
-    fajr = computeSunAngleTime(jd, method.fajrAngle, fajr, loc.lat, loc.lng, tz, true);
-    sunrise = computeSunAngleTime(jd, 0.833, sunrise, loc.lat, loc.lng, tz, true);
-    dhuhr = computeMidDay(jd, dhuhr, loc.lat ? loc.lng : loc.lng, tz);
-    asr = computeAsrTime(jd, asrFactor, asr, loc.lat, loc.lng, tz);
-    maghrib = computeSunAngleTime(jd, 0.833, maghrib, loc.lat, loc.lng, tz, false);
-    if (method.ishaMinutes) {
-      isha = fixHour(maghrib + method.ishaMinutes / 60);
+    dhuhr = computeMidDay(jd, dhuhr, loc.lng, tz);
+    const nextSunrise = computeSunAngleTime(jd, 0.833, sunrise, loc.lat, loc.lng, tz, true);
+    sunrise = nextSunrise !== null ? nextSunrise : fixHour(dhuhr - 6);
+    const nextAsr = computeAsrTime(jd, asrFactor, asr, loc.lat, loc.lng, tz);
+    asr = nextAsr !== null ? nextAsr : fixHour(dhuhr + 3);
+    const nextMaghrib = computeSunAngleTime(jd, 0.833, maghrib, loc.lat, loc.lng, tz, false);
+    maghrib = nextMaghrib !== null ? nextMaghrib : fixHour(dhuhr + 6);
+
+    const nightHours = fixHour(sunrise - maghrib);
+    const rawFajr = computeSunAngleTime(jd, method.fajrAngle, fajr, loc.lat, loc.lng, tz, true);
+    if (rawFajr !== null && rawFajr < sunrise) {
+      fajr = rawFajr;
     } else {
-      isha = computeSunAngleTime(jd, method.ishaAngle || 17.5, isha, loc.lat, loc.lng, tz, false);
+      fajr = sunrise - (method.fajrAngle / 60) * nightHours;
+    }
+
+    if (method.ishaMinutes) {
+      isha = maghrib + method.ishaMinutes / 60;
+    } else {
+      const rawIsha = computeSunAngleTime(jd, method.ishaAngle || 17.5, isha, loc.lat, loc.lng, tz, false);
+      if (rawIsha !== null && rawIsha > maghrib) {
+        isha = rawIsha;
+      } else {
+        isha = maghrib + ((method.ishaAngle || 17.5) / 60) * nightHours;
+      }
     }
   }
 
@@ -215,13 +292,16 @@ export function computePrayerTimes(date = new Date(), locationInput = null) {
     const totalMinutes = Math.round(cleanHours * 60) % 1440;
     const h = Math.floor(totalMinutes / 60);
     const m = totalMinutes % 60;
-    const dObj = new Date(year, month - 1, day, h, m, 0, 0);
+    const dayDelta = Math.floor(hoursDecimal / 24);
+    const dObj = ianaTz
+      ? new Date(Date.UTC(year, month - 1, day + dayDelta, h, m, 0, 0) - Math.round(tz * 3600000))
+      : new Date(year, month - 1, day + dayDelta, h, m, 0, 0);
     return {
       id,
       label,
       minutes: totalMinutes,
       date: dObj,
-      formatted: formatTimeAr12(dObj)
+      formatted: formatTimeAr12(dObj, ianaTz)
     };
   }
 
@@ -243,13 +323,15 @@ export function computePrayerTimes(date = new Date(), locationInput = null) {
   };
 }
 
-export function formatTimeAr12(dateObj) {
+export function formatTimeAr12(dateObj, ianaTz = null) {
   try {
-    return new Intl.DateTimeFormat('ar-EG', {
+    const opts = {
       hour: 'numeric',
       minute: '2-digit',
       hour12: true
-    }).format(dateObj);
+    };
+    if (ianaTz) opts.timeZone = ianaTz;
+    return new Intl.DateTimeFormat('ar-EG', opts).format(dateObj);
   } catch {
     const h = dateObj.getHours();
     const m = String(dateObj.getMinutes()).padStart(2, '0');
@@ -275,6 +357,9 @@ export function formatCountdownAr(ms) {
 export function computeQiblaBearing(lat, lng) {
   const kaabaLat = 21.422487;
   const kaabaLng = 39.826206;
+  if (Math.hypot(lat - kaabaLat, lng - kaabaLng) < 0.015) {
+    return { degrees: 0, directionLabel: 'داخل الحرم المكي الشريف', atKaaba: true };
+  }
   const dLng = (kaabaLng - lng) * DEG2RAD;
   const lat1 = lat * DEG2RAD;
   const lat2 = kaabaLat * DEG2RAD;
@@ -285,7 +370,7 @@ export function computeQiblaBearing(lat, lng) {
 
   const dirs = ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'];
   const dirLabel = dirs[Math.round(deg / 45) % 8];
-  return { degrees: rounded, directionLabel: dirLabel };
+  return { degrees: rounded, directionLabel: dirLabel, atKaaba: false };
 }
 
 /**
@@ -293,16 +378,31 @@ export function computeQiblaBearing(lat, lng) {
  */
 export async function detectUserLocationGPS() {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    throw new Error('المتصفح الحالي لا يدعم تحديد الموقع الجغرافي');
+    throw new Error('المتصفح الحالي لا يدعم تحديد الموقع الجغرافي؛ اختر مدينتك من القائمة بالأسفل.');
   }
 
-  const pos = await new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 300000
+  let pos;
+  try {
+    pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000
+      });
     });
-  });
+  } catch (geoErr) {
+    const code = geoErr?.code;
+    if (code === 1) {
+      throw new Error('لم يُمنح إذن الموقع الجغرافي (أو تم حظره في نافذة المعاينة)؛ يمكنك اختيار مدينتك من القائمة بالأسفل.');
+    }
+    if (code === 2) {
+      throw new Error('تعذر تحديد الإحداثيات تلقائيًا من المتصفح حاليًا؛ اختر مدينتك من القائمة بالأسفل.');
+    }
+    if (code === 3) {
+      throw new Error('انتهت مهلة تحديد الموقع؛ يمكنك المحاولة مجددًا أو اختيار مدينتك من القائمة.');
+    }
+    throw new Error('تعذر تحديد الموقع حاليًا؛ اختر مدينتك من القائمة بالأسفل.');
+  }
 
   const lat = Number(pos.coords.latitude.toFixed(4));
   const lng = Number(pos.coords.longitude.toFixed(4));
@@ -360,7 +460,7 @@ export async function detectUserLocationGPS() {
 }
 
 /**
- * محرك التوقيت الذكي المرتبط فعليًا بمواقيت الصلاة اليومية وحالة إنجاز المستخدم
+ * محرك التوقيت المرتبط بمواقيت الصلاة اليومية وحالة إنجاز المستخدم
  */
 export function getSmartSpiritualContext({
   now = new Date(),
@@ -375,8 +475,8 @@ export function getSmartSpiritualContext({
   const nowMs = now.getTime();
   const points = calc.orderedPrayers;
   let currentPrayer = times.isha;
-  let nextPrayer = times.fajr;
-  let nextDate = new Date(times.fajr.date.getTime() + 86400000);
+  let nextPrayer = null;
+  let nextDate = null;
 
   for (let i = 0; i < points.length; i++) {
     if (nowMs < points[i].date.getTime()) {
@@ -385,6 +485,13 @@ export function getSmartSpiritualContext({
       currentPrayer = i === 0 ? times.isha : points[i - 1];
       break;
     }
+  }
+
+  if (!nextPrayer || !nextDate) {
+    const tomorrowCalc = computePrayerTimes(new Date(nowMs + 86400000), loc);
+    nextPrayer = tomorrowCalc.times.fajr;
+    nextDate = tomorrowCalc.times.fajr.date;
+    currentPrayer = times.isha;
   }
 
   const timeToNextMs = Math.max(0, nextDate.getTime() - nowMs);
@@ -416,73 +523,76 @@ export function getSmartSpiritualContext({
   let reminderAction = null;
 
   if (nowMs >= tFajr && nowMs < tSunrise) {
-    badge = 'بعد الفجر · وقت أذكار الصباح';
-    title = 'الآن وقت الفجر وأذكار الصباح المباركة';
+    badge = 'بعد الفجر · أذكار الصباح';
+    title = 'وقت الفجر وأذكار الصباح';
     subtitle = sabahDone
-      ? `بارك الله فيك! أتممت أذكار الصباح — يتبقى على الشروق ${formatCountdownAr(tSunrise - nowMs)}، واصل ورد التلاوة أو التسميع.`
-      : `السنة الآن بدء اليوم بأذكار الصباح ووردك القرآني قبل شروق الشمس (${times.sunrise.formatted}).`;
+      ? `أُتمّت أذكار الصباح — يتبقى على الشروق ${formatCountdownAr(tSunrise - nowMs)}.`
+      : `السنة الآن أذكار الصباح وورد التلاوة قبل الشروق (${times.sunrise.formatted}).`;
     adhkarHref = '/adhkar-details.html?category=sabah';
-    adhkarLabel = sabahDone ? 'مراجعة أذكار الصباح' : 'ابدأ أذكار الصباح الآن';
-    if (!sabahDone) reminderAction = { title: 'الآن وقت أذكار الصباح (بعد الفجر)', desc: `الشروق الساعة ${times.sunrise.formatted}`, href: adhkarHref };
+    adhkarLabel = sabahDone ? 'مراجعة أذكار الصباح' : 'أذكار الصباح';
+    if (!sabahDone) reminderAction = { title: 'وقت أذكار الصباح (بعد الفجر)', desc: `الشروق الساعة ${times.sunrise.formatted}`, href: adhkarHref };
   } else if (nowMs >= tSunrise && nowMs < tDuhaEnd) {
     if (!sabahDone && nowMs < tSunrise + 3 * 3600000) {
-      badge = 'الصباح · أذكار الصباح والضحى';
+      badge = 'الصباح · الأذكار والضحى';
       title = 'وقت أذكار الصباح وصلاة الضحى';
-      subtitle = `لم تُسجَّل أذكار الصباح بعد؛ يمكنك قراءتها الآن ثم تثبيت وردك اليومي حتى صلاة الظهر (${times.dhuhr.formatted}).`;
+      subtitle = `أذكار الصباح متاحة قبل صلاة الظهر (${times.dhuhr.formatted}).`;
       adhkarHref = '/adhkar-details.html?category=sabah';
-      adhkarLabel = 'قراءة أذكار الصباح';
-      reminderAction = { title: 'أذكار الصباح متاحة الآن', desc: 'أضف حصن الصباح لروتينك قبل الظهر', href: adhkarHref };
+      adhkarLabel = 'أذكار الصباح';
+      reminderAction = { title: 'أذكار الصباح', desc: `متاحة قبل الظهر (${times.dhuhr.formatted})`, href: adhkarHref };
     } else {
-      badge = 'وقت الضحى · الحفظ والتثبيت';
-      title = 'وقت صلاة الضحى ومراجعة الحفظ';
-      subtitle = `أصفى أوقات التثبيت وتكرار التسميع (٣٣ مرة) قبل أذان الظهر الساعة ${times.dhuhr.formatted}.`;
+      badge = 'الضحى · المراجعة والحفظ';
+      title = 'وقت الضحى ومراجعة الحفظ';
+      subtitle = `مراجعة التسميع وتثبيت الورد قبل أذان الظهر (${times.dhuhr.formatted}).`;
       adhkarHref = '/tasmee3.html';
-      adhkarLabel = 'بدء ورد التسميع';
+      adhkarLabel = 'بدء التسميع';
     }
   } else if (nowMs >= tDuhaEnd && nowMs < tAsr) {
-    badge = nowMs < tDhuhr ? 'قُبيل الظهر' : 'وقت الظهر · التلاوة والتدبر';
-    title = nowMs < tDhuhr ? `اقترب أذان الظهر (${times.dhuhr.formatted})` : 'وقت الظهر وأذكار بعد الصلاة';
-    subtitle = `خصّص دقائق الآن لتلاوة وجه من المصحف أو تدوين فائدة تدبرية قبل أذان العصر (${times.asr.formatted}).`;
+    badge = nowMs < tDhuhr ? 'قُبيل الظهر' : 'الظهر · التلاوة والتدبر';
+    title = nowMs < tDhuhr ? `اقترب أذان الظهر (${times.dhuhr.formatted})` : 'وقت الظهر وأذكار الصلاة';
+    subtitle = `وقت مناسب لتلاوة وجه من المصحف قبل أذان العصر (${times.asr.formatted}).`;
     adhkarHref = nowMs >= tDhuhr ? '/adhkar-details.html?category=salah' : '/surah.html';
-    adhkarLabel = nowMs >= tDhuhr ? 'أذكار بعد الصلاة' : 'تلاوة وجه من المصحف';
+    adhkarLabel = nowMs >= tDhuhr ? 'أذكار بعد الصلاة' : 'فتح المصحف';
   } else if (nowMs >= tAsr && nowMs < tMaghrib) {
-    badge = 'بعد العصر · وقت أذكار المساء';
-    title = 'الآن وقت أذكار المساء والمراجعة';
+    badge = 'بعد العصر · أذكار المساء';
+    title = 'وقت أذكار المساء';
     subtitle = masaaDone
-      ? `أتممت أذكار المساء بحمد الله — يتبقى على المغرب ${formatCountdownAr(tMaghrib - nowMs)}.`
-      : `السنة الآن قراءة أذكار المساء قبل غروب الشمس وأذان المغرب (${times.maghrib.formatted}).`;
+      ? `أُتمّت أذكار المساء — يتبقى على المغرب ${formatCountdownAr(tMaghrib - nowMs)}.`
+      : `السنة الآن أذكار المساء قبل غروب الشمس (${times.maghrib.formatted}).`;
     adhkarHref = '/adhkar-details.html?category=masaa';
-    adhkarLabel = masaaDone ? 'مراجعة أذكار المساء' : 'ابدأ أذكار المساء الآن';
-    if (!masaaDone) reminderAction = { title: 'الآن وقت أذكار المساء (بعد العصر)', desc: `المغرب الساعة ${times.maghrib.formatted}`, href: adhkarHref };
+    adhkarLabel = masaaDone ? 'مراجعة أذكار المساء' : 'أذكار المساء';
+    if (!masaaDone) reminderAction = { title: 'وقت أذكار المساء (بعد العصر)', desc: `المغرب الساعة ${times.maghrib.formatted}`, href: adhkarHref };
   } else if (nowMs >= tMaghrib && nowMs < tIsha) {
-    badge = 'وقت المغرب · حصّن مساءك';
-    title = masaaDone ? 'ما بين المغرب والعشاء · تلاوة وتدبر' : 'وقت المغرب وأذكار المساء';
+    badge = 'المغرب · أذكار المساء';
+    title = masaaDone ? 'ما بين المغرب والعشاء' : 'وقت المغرب وأذكار المساء';
     subtitle = masaaDone
-      ? `استثمر ما بين المغرب والعشاء في تلاوة هادئة قبل أذان العشاء (${times.isha.formatted}).`
-      : `بادر بإتمام أذكار المساء الآن قبل صلاة العشاء (${times.isha.formatted}).`;
+      ? `وقت تلاوة ومراجعة قبل أذان العشاء (${times.isha.formatted}).`
+      : `أذكار المساء متاحة قبل صلاة العشاء (${times.isha.formatted}).`;
     adhkarHref = masaaDone ? '/surah.html' : '/adhkar-details.html?category=masaa';
-    adhkarLabel = masaaDone ? 'فتح المصحف' : 'فتح أذكار المساء';
-    if (!masaaDone) reminderAction = { title: 'تذكير أذكار المساء', desc: `أتمّها قبل العشاء (${times.isha.formatted})`, href: adhkarHref };
+    adhkarLabel = masaaDone ? 'فتح المصحف' : 'أذكار المساء';
+    if (!masaaDone) reminderAction = { title: 'أذكار المساء', desc: `قبل العشاء (${times.isha.formatted})`, href: adhkarHref };
   } else if (nowMs >= tLastThird && nowMs < tFajr) {
-    badge = 'ثلث الليل الآخر · السَّحَر';
-    title = 'وقت السَّحَر والاستغفار وقرب الفجر';
-    subtitle = `مناجاة ومراجعة هادئة لوردك قبل أذان الفجر بعد ${countdownText}.`;
+    badge = 'ثلث الليل الآخر';
+    title = 'وقت السَّحَر والاستغفار';
+    subtitle = `مراجعة هادئة قبل أذان الفجر بعد ${countdownText}.`;
     adhkarHref = '/surah.html';
-    adhkarLabel = 'فتح المصحف للتلاوة';
+    adhkarLabel = 'فتح المصحف';
   } else {
-    badge = 'بعد العشاء · سكون الليل';
-    title = 'الوتر وأذكار النوم والمراجعة الهادئة';
-    subtitle = 'اختم يومك بصلاة العشاء والوتر وقراءة أذكار النوم وتلاوة وجهٍ مطمئن قبل المنام.';
+    badge = 'بعد العشاء · أذكار النوم';
+    title = 'الوتر وأذكار النوم';
+    subtitle = 'صلاة الوتر وأذكار النوم وورد التلاوة المسائي.';
     adhkarHref = '/adhkar-details.html?category=nawm';
-    adhkarLabel = 'فتح أذكار النوم';
+    adhkarLabel = 'أذكار النوم';
   }
 
   const prayersDoneCount = DAILY_PRAYERS_META.filter((p) => Boolean(routine?.[p.key])).length;
 
   return {
     location: loc,
+    method: calc.method,
     calc,
     times,
+    orderedPrayers: calc.orderedPrayers,
+    allPoints: calc.allPoints,
     currentPrayer,
     nextPrayer: {
       ...nextPrayer,
